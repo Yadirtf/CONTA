@@ -18,6 +18,11 @@ export const hayDueno = urlDueno !== undefined && urlDueno !== '';
 
 /** Tablas que se limpian, en orden, al borrar lo que sembró el dueño para una empresa de prueba. */
 const SEMBRADAS = [
+  'conta_sistema.cola_emision_notas',
+  'conta.emisiones_de_nota',
+  'conta.lineas_de_nota',
+  'conta.notas',
+  'conta.consecutivos_de_notas',
   'conta.intentos_correo_de_factura',
   'conta.correos_de_factura',
   'conta.respuestas_de_aceptacion',

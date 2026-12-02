@@ -14,7 +14,7 @@ export const Permiso = {
   GestionarProductos: 'gestionar-productos',
   /** Abrir informes (ganancias, balance, estado de resultados). */
   VerInformes: 'ver-informes',
-  /** Anular documentos (nota crédito sobre un documento ya enviado a la DIAN). */
+  /** Corregir documentos ya aceptados por la DIAN con notas crédito y débito (HU-06.03): bajan o suben lo cobrado. */
   AnularDocumentos: 'anular-documentos',
   /** Invitar, cambiar el rol o el modo y retirar a las personas de la empresa. */
   GestionarMiembros: 'gestionar-miembros',

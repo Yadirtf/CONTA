@@ -5,6 +5,7 @@ import { CatalogoModule } from '../catalogo/index.js';
 import { EmpresasModule } from '../empresas/index.js';
 import { PROVEEDORES_DE_ENVIO_DIAN } from './composicion-envio-dian.js';
 import { PROVEEDORES_DE_VENTAS } from './composicion-ventas.js';
+import { PROVEEDORES_DE_NOTAS } from './composicion-notas.js';
 import { PROVEEDORES_DE_COMPROBANTES } from './composicion-comprobantes.js';
 import { PROVEEDORES_DE_CONFIGURACION_DIAN } from './composicion-configuracion-dian.js';
 import { SolicitarEnvioDian } from './aplicacion/comandos/solicitar-envio-dian.js';
@@ -21,19 +22,21 @@ import { TrabajosInternosController } from './presentacion/http/trabajos-interno
 import { ComprobanteController } from './presentacion/http/ventas/comprobante.controller.js';
 import { ConfiguracionDianController } from './presentacion/http/configuracion/configuracion-dian.controller.js';
 import { VentasController } from './presentacion/http/ventas/ventas.controller.js';
+import { NotasController } from './presentacion/http/notas/notas.controller.js';
 
 // Composición: los puertos del generador y del firmador apuntan a la conexión directa con la DIAN
 // (UBL 2.1 y XAdES-EPES). El proveedor de respaldo (HU-06.06) será otro adaptador de los mismos puertos.
 // El envío a la DIAN se compone aparte, en composicion-envio-dian.ts, las ventas (HU-06.01) en composicion-ventas.ts
 // el comprobante con su correo (HU-06.08) en composicion-comprobantes.ts y la configuración DIAN del dueño
-// (HU-07.04) en composicion-configuracion-dian.ts.
+// (HU-07.04) en composicion-configuracion-dian.ts y las notas crédito y débito (HU-06.03) en composicion-notas.ts.
 // EmpresasModule decide en qué empresa corre cada petición; CatalogoModule entrega lo que se vende.
 @Module({
   imports: [EmpresasModule, CatalogoModule],
-  controllers: [TrabajosInternosController, VentasController, ComprobanteController, ConfiguracionDianController],
+  controllers: [TrabajosInternosController, VentasController, NotasController, ComprobanteController, ConfiguracionDianController],
   providers: [
     ...PROVEEDORES_DE_ENVIO_DIAN,
     ...PROVEEDORES_DE_VENTAS,
+    ...PROVEEDORES_DE_NOTAS,
     ...PROVEEDORES_DE_COMPROBANTES,
     ...PROVEEDORES_DE_CONFIGURACION_DIAN,
     { provide: RELOJ, useClass: RelojDelSistema },

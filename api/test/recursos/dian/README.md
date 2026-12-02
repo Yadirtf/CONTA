@@ -5,6 +5,7 @@ Copias de los esquemas con los que se valida el XML de la factura electrónica (
 | Archivo | Origen | Verificación |
 | --- | --- | --- |
 | `xsd/common/*.xsd`, `xsd/maindoc/UBL-Invoice-2.1.xsd` | UBL 2.1 de OASIS (os-UBL-2.1), los que la DIAN publica en su caja de herramientas | Iguales, salvo espacios, a la copia de OASIS que usa el proyecto OCA/edi |
+| `xsd/maindoc/UBL-CreditNote-2.1.xsd`, `xsd/maindoc/UBL-DebitNote-2.1.xsd` | UBL 2.1 de OASIS (os-UBL-2.1), para las notas de HU-06.03 | Copiados de OCA/edi (`base_ubl/data/xsd-2.1/maindoc`), la misma fuente cuyo `UBL-Invoice-2.1.xsd` es idéntico al de aquí |
 | `xsd/maindoc/DIAN_UBL_Structures.xsd` | Extensiones de la DIAN (`sts:`), caja de herramientas de la factura electrónica | Idéntico en dos repositorios públicos independientes |
 
 El sitio de la DIAN no es accesible desde el entorno de CI, por eso las copias están aquí. Si la DIAN publica una versión nueva, se reemplazan los archivos y se corren las pruebas.

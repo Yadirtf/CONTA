@@ -1,4 +1,4 @@
-import type { Factura } from '../../dominio/index.js';
+import type { Factura, NotaElectronica } from '../../dominio/index.js';
 
 /** Quién hizo el software: extensión FabricanteSoftware del documento equivalente (anexo DEE 8.1). */
 export interface FabricanteDelSoftware {
@@ -38,6 +38,8 @@ export interface DocumentoElectronico {
  */
 export interface GeneradorDeDocumentoElectronico {
   generar(factura: Factura, configuracion: ConfiguracionDian): DocumentoElectronico;
+  /** Nota crédito o débito (HU-06.03), con su CUDE en `cufe`. Usa el PIN del software de la factura. */
+  generarNota(nota: NotaElectronica, configuracion: ConfiguracionDian): DocumentoElectronico;
 }
 
 export const GENERADOR_DE_DOCUMENTO_ELECTRONICO = Symbol('GeneradorDeDocumentoElectronico');

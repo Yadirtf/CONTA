@@ -4,11 +4,19 @@ import { PESOS } from './constantes-dian.js';
 import { subtotalDeIva } from './impuestos-ubl.js';
 import { monto } from './montos.js';
 
-/** cac:InvoiceLine; las líneas se numeran desde 1 en el orden de la factura. */
-export function lineaUbl(l: LineaDeFactura, indice: number): NodoXml {
-  return grupo('cac:InvoiceLine', [
+/** Nombres de la línea y de su cantidad según el documento: factura, nota crédito o nota débito. */
+export interface NombresDeLinea {
+  readonly linea: 'cac:InvoiceLine' | 'cac:CreditNoteLine' | 'cac:DebitNoteLine';
+  readonly cantidad: 'cbc:InvoicedQuantity' | 'cbc:CreditedQuantity' | 'cbc:DebitedQuantity';
+}
+
+const DE_LA_FACTURA: NombresDeLinea = { linea: 'cac:InvoiceLine', cantidad: 'cbc:InvoicedQuantity' };
+
+/** Una línea del documento; se numeran desde 1 en su orden. Las notas solo cambian los dos nombres (HU-06.03). */
+export function lineaUbl(l: LineaDeFactura, indice: number, nombres: NombresDeLinea = DE_LA_FACTURA): NodoXml {
+  return grupo(nombres.linea, [
     el('cbc:ID', String(indice + 1)),
-    el('cbc:InvoicedQuantity', l.cantidad.aTexto(), { unitCode: l.unidad }),
+    el(nombres.cantidad, l.cantidad.aTexto(), { unitCode: l.unidad }),
     el('cbc:LineExtensionAmount', monto(l.valor), PESOS),
     // Lo excluido del IVA no causa el impuesto: su línea no lleva TaxTotal (sí lo lleva lo exento, al 0 %).
     l.tarifaIva !== null &&

@@ -1,7 +1,7 @@
 import type { EnvioDian } from '../../dominio/index.js';
 import { CertificadoNoUtilizable } from '../firma/errores-de-firma.js';
 import type { IntentoDeEnvio } from '../puertos/registro-de-intentos.js';
-import type { DocumentoDelEnvio } from '../puertos/repositorio-de-envios.js';
+import type { DocumentoPorEnviar } from '../puertos/repositorio-de-envios.js';
 import type { AccesoDian, ServicioWebDian } from '../puertos/servicio-web-dian.js';
 import { AccesoDianNoConfigurado } from './acceso-dian-no-configurado.js';
 import { FallaDeComunicacionDian } from './falla-de-comunicacion-dian.js';
@@ -13,7 +13,7 @@ import { FallaDeComunicacionDian } from './falla-de-comunicacion-dian.js';
  */
 export async function llamarALaDian(
   envio: EnvioDian,
-  documento: DocumentoDelEnvio | null,
+  documento: DocumentoPorEnviar | null,
   acceso: () => Promise<AccesoDian>,
   servicio: ServicioWebDian,
   ahora: () => Date,

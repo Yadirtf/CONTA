@@ -3,6 +3,7 @@ import type { ClaseDeDocumento } from '../documentos/clase-de-documento.js';
 import { esEstadoFinal, type EstadoDelEnvio } from './estado-del-envio.js';
 import { esperaDeConsulta, esperaTrasFalla, MAXIMO_DE_INTENTOS } from './politica-de-reintentos.js';
 import type { RespuestaDeLaDian } from './respuesta-de-la-dian.js';
+import type { TipoDeDocumentoEnviado } from './tipo-de-documento-enviado.js';
 
 export interface DatosDelEnvio {
   readonly id: string;
@@ -11,6 +12,8 @@ export interface DatosDelEnvio {
   readonly numero: string;
   /** Factura o tiquete POS: decide con qué set de pruebas se envía (HU-06.02). */
   readonly clase: ClaseDeDocumento;
+  /** Factura (o tiquete POS), nota crédito o nota débito (HU-06.03). Las notas usan la clase y el set de la factura. */
+  readonly tipo: TipoDeDocumentoEnviado;
   readonly estado: EstadoDelEnvio;
   readonly zipKey: string | null;
   /** Llamadas hechas a la DIAN (envíos y consultas). Sirve también de versión para escrituras concurrentes. */
@@ -29,13 +32,24 @@ export interface DatosDelEnvio {
 export class EnvioDian {
   private constructor(private datos: DatosDelEnvio) {}
 
-  static solicitar(id: string, cufe: string, numero: string, ahora: Date, clase: ClaseDeDocumento = 'factura'): EnvioDian {
+  static solicitar(
+    id: string,
+    cufe: string,
+    numero: string,
+    ahora: Date,
+    clase: ClaseDeDocumento = 'factura',
+    tipo: TipoDeDocumentoEnviado = 'factura',
+  ): EnvioDian {
     if (!/^[0-9a-f]{96}$/.test(cufe)) throw new ErrorDominio('envio-dian.cufe-invalido', 'El CUFE no es válido');
+    if (tipo !== 'factura' && clase !== 'factura') {
+      throw new ErrorDominio('envio-dian.tipo-invalido', 'Las notas solo corrigen facturas electrónicas');
+    }
     return new EnvioDian({
       id,
       cufe,
       numero,
       clase,
+      tipo,
       estado: 'pendiente',
       zipKey: null,
       intentos: 0,
@@ -58,6 +72,9 @@ export class EnvioDian {
   }
   get clase(): ClaseDeDocumento {
     return this.datos.clase;
+  }
+  get tipo(): TipoDeDocumentoEnviado {
+    return this.datos.tipo;
   }
   get estado(): EstadoDelEnvio {
     return this.datos.estado;

@@ -3,7 +3,7 @@ import type {
   DocumentoElectronico,
   GeneradorDeDocumentoElectronico,
 } from '../../../aplicacion/puertos/generador-de-documento-electronico.js';
-import type { Factura } from '../../../dominio/index.js';
+import type { Factura, NotaElectronica } from '../../../dominio/index.js';
 import { el, grupo, serializar } from '../xml/escritor-xml.js';
 import { exigirConfiguracion } from './configuracion-exigida.js';
 import { CODIGO_DE_AMBIENTE, ESPACIOS_DE_NOMBRES } from './constantes-dian.js';
@@ -15,6 +15,7 @@ import { lineaUbl } from './linea-ubl.js';
 import { participanteUbl } from './participante-ubl.js';
 import { PERFILES_UBL } from './perfil-ubl.js';
 import { formaDePagoUbl, totalesUbl } from './totales-ubl.js';
+import { generarNotaUbl } from './generador-de-notas-ubl.js';
 
 // Factura electrónica de venta según el anexo técnico 1.9, o tiquete POS electrónico según el anexo del documento
 // equivalente v1.0 (los dos de la Resolución DIAN 000165 de 2023), sin firmar. Lo que cambia entre los dos está en
@@ -56,11 +57,16 @@ export class GeneradorUblDian implements GeneradorDeDocumentoElectronico {
           // Si todo lo vendido está excluido del IVA, la factura no lleva TaxTotal de IVA.
           factura.subtotalesIva.length > 0 && totalDeIva(factura.totalIva, factura.subtotalesIva),
           totalesUbl(factura),
-          ...factura.lineas.map(lineaUbl),
+          ...factura.lineas.map((l, i) => lineaUbl(l, i)),
         ],
         ESPACIOS_DE_NOMBRES,
       ),
     );
     return { xml, cufe };
+  }
+
+  /** Nota crédito o débito sobre una factura aceptada (HU-06.03): se arma en generador-de-notas-ubl.ts. */
+  generarNota(nota: NotaElectronica, configuracion: ConfiguracionDian): DocumentoElectronico {
+    return generarNotaUbl(nota, configuracion);
   }
 }

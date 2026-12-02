@@ -92,6 +92,13 @@
       "when": 1796100000000,
       "tag": "0012_configuracion_dian",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796200000000,
+      "tag": "0013_notas",
+      "breakpoints": true
     }
   ]
 }

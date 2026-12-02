@@ -7,10 +7,11 @@ import type {
   ResumenDeVenta,
   VentaGuardada,
 } from '../../../aplicacion/puertos/repositorio-de-ventas.js';
-import { type ClaseDeDocumento, claseDeDocumento, ESTADOS_DEL_ENVIO, type EstadoDelEnvio, type Venta } from '../../../dominio/index.js';
+import { type ClaseDeDocumento, claseDeDocumento, type Venta } from '../../../dominio/index.js';
 import { numeracionEnConflicto } from '../../../aplicacion/ventas/errores-de-venta.js';
 import { codigoQrDelXml } from '../../dian-directa/ubl/codigo-qr-del-xml.js';
 import { emisorDelXml } from '../../dian-directa/ubl/emisor-del-xml.js';
+import { estadoDelEnvioValido } from '../estado-del-envio-valido.js';
 import { RepositorioDeEnviosPostgres } from '../repositorio-de-envios-postgres.js';
 import { enviosDian } from '../tablas-envio-dian.js';
 import { emisionesDeVenta, lineasDeVenta, ventas } from './tablas-ventas.js';
@@ -132,11 +133,6 @@ export class RepositorioDeVentasPostgres implements RepositorioDeVentas {
       estadoDelEnvio: f.estado === null ? null : estadoDelEnvioValido(f.estado),
     }));
   }
-}
-
-function estadoDelEnvioValido(estado: string): EstadoDelEnvio {
-  if (!(ESTADOS_DEL_ENVIO as readonly string[]).includes(estado)) throw new Error(`Estado de envío desconocido: ${estado}`);
-  return estado as EstadoDelEnvio;
 }
 
 const NUMERO_UNICO = 'ventas_empresa_id_prefijo_consecutivo_key';

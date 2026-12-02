@@ -38,3 +38,8 @@ export function erroresDeLaFirma(xml: string): Promise<string[]> {
   if (inicio < 0 || fin < inicio) return Promise.resolve(['No hay ds:Signature']);
   return validar(xml.slice(inicio, fin), 'common/UBL-XAdESv132-2.1.xsd', []);
 }
+
+/** Errores de una nota contra UBL-CreditNote-2.1.xsd o UBL-DebitNote-2.1.xsd (HU-06.03). */
+export function erroresContraUblNota(xml: string, raiz: 'CreditNote' | 'DebitNote'): Promise<string[]> {
+  return validar(xml, `maindoc/UBL-${raiz}-2.1.xsd`, ['maindoc/DIAN_UBL_Structures.xsd']);
+}
