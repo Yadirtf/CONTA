@@ -809,6 +809,123 @@ paths:
       summary: Una venta con su estado ante la DIAN, en palabras del modo simple.
       tags:
         - ventas
+  /ventas/{ventaId}/notas:
+    post:
+      operationId: NotasController_crear
+      parameters:
+        - name: X-Empresa
+          in: header
+          description: Id de la empresa en la que se trabaja.
+          required: true
+          schema:
+            type: string
+        - name: ventaId
+          required: true
+          in: path
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NuevaNota"
+      responses:
+        "200":
+          description: "Ya existía con ese id y ese pedido: la guardada, sin cambios."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaNota"
+        "201":
+          description: Guardada con su número; la nota va a la DIAN.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaNota"
+        "403":
+          description: "El rol no tiene el permiso (permiso.denegado: «No tienes permiso»)."
+        "404":
+          description: No es una venta de este negocio (venta.no-encontrada).
+        "409":
+          description: El id es de otra nota (nota.id-en-uso), la venta salió con tiquete
+            POS (nota.solo-facturas), la DIAN no ha aprobado la factura
+            (nota.factura-no-aceptada), ya tiene notas y se pidió anular
+            (nota.factura-con-notas) o llegó al máximo
+            (nota.limite-por-factura).
+        "422":
+          description: Lo pedido pasa de lo que queda por corregir de la factura.
+        "429":
+          description: Tope de notas del día de la empresa o de la persona.
+      security:
+        - bearer: []
+      summary: Corrige una factura aceptada con una nota crédito o débito. Repetir el
+        mismo id con lo mismo devuelve la guardada (200).
+      tags:
+        - notas
+    get:
+      operationId: NotasController_listar
+      parameters:
+        - name: X-Empresa
+          in: header
+          description: Id de la empresa en la que se trabaja.
+          required: true
+          schema:
+            type: string
+        - name: ventaId
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RespuestaNota"
+        "403":
+          description: "El rol no tiene el permiso (permiso.denegado: «No tienes permiso»)."
+        "404":
+          description: No es una venta de este negocio (venta.no-encontrada).
+      security:
+        - bearer: []
+      summary: Las notas de una venta, de la más vieja a la más nueva.
+      tags:
+        - notas
+  /notas/{id}:
+    get:
+      operationId: NotasController_obtener
+      parameters:
+        - name: X-Empresa
+          in: header
+          description: Id de la empresa en la que se trabaja.
+          required: true
+          schema:
+            type: string
+        - name: id
+          required: true
+          in: path
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RespuestaNota"
+        "403":
+          description: "El rol no tiene el permiso (permiso.denegado: «No tienes permiso»)."
+        "404":
+          description: No es una nota de este negocio (nota.no-encontrada).
+      security:
+        - bearer: []
+      summary: Una nota con su estado ante la DIAN, en palabras del modo simple.
+      tags:
+        - notas
   /ventas/{id}/comprobante:
     get:
       operationId: ComprobanteController_obtener
@@ -1822,6 +1939,28 @@ components:
         - id
         - lineas
         - medioDePago
+    LineaDeVentaRespuesta:
+      type: object
+      properties:
+        orden:
+          type: number
+          example: 1
+          description: "El orden del producto en la factura: es el que piden las notas."
+        descripcion:
+          type: string
+          example: Gaseosa 400 ml
+        cantidad:
+          type: string
+          example: "3"
+        total:
+          type: string
+          example: "7500.00"
+          description: Con IVA.
+      required:
+        - orden
+        - descripcion
+        - cantidad
+        - total
     RespuestaVenta:
       type: object
       properties:
@@ -1853,6 +1992,10 @@ components:
         iva:
           type: string
           example: "1197.48"
+        lineas:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineaDeVentaRespuesta"
         estado:
           type: string
           enum:
@@ -1877,6 +2020,177 @@ components:
         - comprador
         - total
         - iva
+        - lineas
+        - estado
+        - mensaje
+        - motivos
+    LineaDeNotaPedida:
+      type: object
+      properties:
+        orden:
+          type: number
+          example: 1
+          description: "devolucion, rebaja y ajuste-de-precio: el orden del producto en la
+            factura (1, 2…)."
+        cantidad:
+          type: string
+          example: "1"
+          description: "devolucion: cuántas unidades vuelven (no más de las que quedan)."
+        valor:
+          type: string
+          example: "1000"
+          description: "rebaja y ajuste-de-precio: cuánto baja la línea, con IVA. Cargos
+            de nota débito: el valor del cargo, con IVA."
+        descripcion:
+          type: string
+          example: Intereses de mora
+          description: "Cargos de nota débito: qué se cobra."
+        tipoDeIva:
+          type: string
+          enum:
+            - gravado
+            - exento
+            - excluido
+          description: Cargos de nota débito.
+        tarifaIva:
+          type: string
+          enum:
+            - "19"
+            - "5"
+            - "0"
+          nullable: true
+          description: Cargos de nota débito gravados (19 o 5) o exentos (0).
+    NuevaNota:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: "Lo elige la app: repetir la petición con el mismo id no crea dos
+            notas."
+        tipo:
+          type: string
+          enum: &a6
+            - credito
+            - debito
+          description: credito baja lo que se cobró; debito lo sube.
+        concepto:
+          type: string
+          enum:
+            - devolucion
+            - anulacion
+            - rebaja
+            - ajuste-de-precio
+            - intereses
+            - gastos
+            - cambio-de-valor
+            - otros
+          description: "Crédito: devolucion, anulacion, rebaja, ajuste-de-precio. Débito:
+            intereses, gastos, cambio-de-valor, otros. anulacion devuelve toda
+            la factura y no lleva líneas."
+        motivo:
+          type: string
+          example: El cliente devolvió una gaseosa
+          description: "De 5 a 200 letras: por qué se corrige. Va a la DIAN."
+        lineas:
+          description: De 1 a 100 líneas de la factura, o de 1 a 20 cargos. Vacío en la
+            anulación.
+          type: array
+          items:
+            $ref: "#/components/schemas/LineaDeNotaPedida"
+      required:
+        - id
+        - tipo
+        - concepto
+        - motivo
+    LineaDeNotaRespuesta:
+      type: object
+      properties:
+        descripcion:
+          type: string
+          example: Gaseosa 400 ml
+        cantidad:
+          type: string
+          example: "1"
+        total:
+          type: string
+          example: "2500.00"
+          description: Con IVA.
+      required:
+        - descripcion
+        - cantidad
+        - total
+    RespuestaNota:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        ventaId:
+          type: string
+          format: uuid
+          description: La venta que corrige.
+        numero:
+          type: string
+          example: NC1
+          description: "Número de la nota: NC o ND y su consecutivo."
+        tipo:
+          type: string
+          enum: *a6
+        nombreDelDocumento:
+          type: string
+          example: Nota crédito electrónica
+        concepto:
+          type: string
+          example: devolucion
+        nombreDelConcepto:
+          type: string
+          example: Devolución parcial de los bienes y/o no aceptación parcial del servicio
+        motivo:
+          type: string
+          example: El cliente devolvió una gaseosa
+        emitidaEn:
+          type: string
+          example: 2026-11-27T15:04:05.000Z
+        total:
+          type: string
+          example: "2500.00"
+          description: Lo que la nota baja (crédito) o sube (débito), con IVA.
+        iva:
+          type: string
+          example: "399.16"
+        lineas:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineaDeNotaRespuesta"
+        estado:
+          type: string
+          enum:
+            - pendiente
+            - aceptada
+            - rechazada
+          description: pendiente (guardada, va a la DIAN), aceptada o rechazada.
+        mensaje:
+          type: string
+          example: Guardada. Se está enviando a la DIAN.
+        motivos:
+          description: Por qué la DIAN la rechazó; vacío en los demás estados.
+          type: array
+          items:
+            type: string
+      required:
+        - id
+        - ventaId
+        - numero
+        - tipo
+        - nombreDelDocumento
+        - concepto
+        - nombreDelConcepto
+        - motivo
+        - emitidaEn
+        - total
+        - iva
+        - lineas
         - estado
         - mensaje
         - motivos

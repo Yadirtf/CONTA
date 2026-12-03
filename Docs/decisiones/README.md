@@ -21,6 +21,7 @@ Cada decisión de nivel 3 (ver la [guía del coordinador](../forma-de-trabajo/gu
 | [0015](0015-comprobante-a-pedido-y-correo-al-aceptar.md) | Comprobante PDF a pedido, compartido como archivo, y correo al aceptar | Propuesto |
 | [0016](0016-tiquete-pos-en-la-misma-tuberia.md) | Tiquete POS electrónico en la misma tubería de la factura, con la clase fijada por la resolución | Propuesto |
 | [0017](0017-configuracion-dian-por-empresa.md) | Configuración DIAN por empresa en facturación, con secretos de solo escritura y resoluciones que solo se agregan | Propuesto |
+| [0018](0018-notas-credito-y-debito.md) | Notas crédito y débito: líneas que salen de la factura guardada, serie propia y saldo vigilado en la base | Propuesto |
 
 ## Notas
 

@@ -12,6 +12,8 @@ export const enviosDian = conta.table('envios_dian', {
   numero: text('numero').notNull(),
   // HU-06.02: factura o pos. Se crea en migraciones/0011_tiquete_pos.sql.
   clase: text('clase').notNull(),
+  // HU-06.03: factura, nota-credito o nota-debito (raíz del XML). Se crea en migraciones/0013_notas.sql.
+  tipo: text('tipo').notNull(),
   nitEmisor: text('nit_emisor').notNull(),
   anio: integer('anio').notNull(),
   consecutivo: integer('consecutivo').notNull(),

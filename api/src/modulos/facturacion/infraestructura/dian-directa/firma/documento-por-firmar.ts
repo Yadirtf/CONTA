@@ -2,32 +2,39 @@ import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { DocumentoNoFirmable } from '../../../aplicacion/firma/errores-de-firma.js';
 import { ESPACIOS_DE_NOMBRES } from '../ubl/constantes-dian.js';
 import { GRUPOS_DE_EXTENSIONES_POS } from '../ubl/extensiones-pos.js';
+import { PERFILES_DE_NOTA } from '../ubl/perfil-de-nota.js';
 import { ESPACIO_XMLDSIG } from './politica-de-firma.js';
 
 // Revisa que el XML sea un solo documento UBL sin firmar y le agrega al final la ext:UBLExtension vacía
-// donde va la firma (anexo 10.1). La factura trae solo la extensión de la DIAN; el tiquete POS (InvoiceTypeCode 20)
-// trae además sus tres extensiones, en su orden (HU-02.02, HU-06.02). Rechaza DTD y entidades: así nadie puede esconder contenido que el
-// verificador lea distinto, ni hacer que el analizador lea archivos o expanda entidades sin fin.
+// donde va la firma (anexo 10.1). La factura y las notas crédito y débito (HU-06.03) traen solo la extensión de la
+// DIAN; el tiquete POS (InvoiceTypeCode 20) trae además sus tres extensiones, en su orden (HU-02.02, HU-06.02).
+// Rechaza DTD y entidades: así nadie puede esconder contenido que el verificador lea distinto, ni hacer que el
+// analizador lea archivos o expanda entidades sin fin.
 
 const UBL = ESPACIOS_DE_NOMBRES.xmlns;
 const EXT = ESPACIOS_DE_NOMBRES['xmlns:ext'];
 
-/** XPath, sin prefijos, del ExtensionContent donde se inserta la firma. */
+/** Las raíces que se firman, cada una con su espacio de nombres: factura (y tiquete POS), nota crédito y nota débito. */
+const RAICES: ReadonlyMap<string, string> = new Map([
+  ['Invoice', UBL],
+  ...Object.values(PERFILES_DE_NOTA).map((p) => [p.raiz, p.espacio] as const),
+]);
+
+/** XPath, sin prefijos, del ExtensionContent donde se inserta la firma. La raíz ya se revisó en documentoPorFirmar. */
 export const UBICACION_DE_LA_FIRMA =
-  `/*[local-name()='Invoice' and namespace-uri()='${UBL}']` +
-  `/*[local-name()='UBLExtensions' and namespace-uri()='${EXT}']` +
+  `/*/*[local-name()='UBLExtensions' and namespace-uri()='${EXT}']` +
   `/*[local-name()='UBLExtension'][last()]/*[local-name()='ExtensionContent']`;
 
 export function documentoPorFirmar(xml: string): string {
   if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new DocumentoNoFirmable('no se admiten DTD ni entidades');
   const documento = analizar(xml);
   const raiz = documento.documentElement;
-  if (!raiz || raiz.localName !== 'Invoice' || raiz.namespaceURI !== UBL) {
-    throw new DocumentoNoFirmable('la raíz no es una factura UBL 2.1');
+  const espacio = raiz ? RAICES.get(raiz.localName ?? '') : undefined;
+  if (!raiz || espacio === undefined || raiz.namespaceURI !== espacio) {
+    throw new DocumentoNoFirmable('la raíz no es una factura UBL 2.1 ni una nota crédito o débito');
   }
-  if (documento.getElementsByTagNameNS(UBL, 'Invoice').length !== 1) {
-    throw new DocumentoNoFirmable('contiene más de una factura');
-  }
+  const documentosUbl = [...RAICES].reduce((suma, [nombre, ns]) => suma + documento.getElementsByTagNameNS(ns, nombre).length, 0);
+  if (documentosUbl !== 1) throw new DocumentoNoFirmable('contiene más de una factura o nota');
   if (documento.getElementsByTagNameNS(ESPACIO_XMLDSIG, 'Signature').length > 0) {
     throw new DocumentoNoFirmable('ya está firmado');
   }
@@ -43,6 +50,7 @@ export function documentoPorFirmar(xml: string): string {
 
 /** La de la DIAN y, solo en el tiquete POS, sus tres extensiones en orden: nada más se firma. */
 function extensionesEsperadas(raiz: Element, extensiones: Element[]): boolean {
+  if (raiz.localName !== 'Invoice') return extensiones.length === 1;
   // Un solo código, sin nada más que su texto (observación O3 de la prueba de ataque de HU-06.02).
   const codigos = hijos(raiz, ESPACIOS_DE_NOMBRES['xmlns:cbc'], 'InvoiceTypeCode');
   if (codigos.length !== 1 || !Array.from(codigos[0]!.childNodes).every((n) => n.nodeType === 3)) return false;

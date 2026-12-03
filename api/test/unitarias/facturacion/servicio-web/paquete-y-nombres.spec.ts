@@ -10,6 +10,13 @@ describe('nombres de archivo del anexo 9.2 (HU-02.03)', () => {
     });
   });
 
+  it('HU-06.03: las notas crédito y débito llevan nc y nd; el ZIP siempre z', () => {
+    const datos = { nitEmisor: '900373076', anio: 2026, consecutivo: 26 } as const;
+    expect(nombresDelPaquete({ ...datos, tipo: 'nota-credito' }).xml).toBe('nc0900373076000260000001A.xml');
+    expect(nombresDelPaquete({ ...datos, tipo: 'nota-debito' }).xml).toBe('nd0900373076000260000001A.xml');
+    expect(nombresDelPaquete({ ...datos, tipo: 'nota-debito' }).zip).toBe('z0900373076000260000001A.zip');
+  });
+
   it('rechaza NIT o consecutivo fuera de rango', () => {
     expect(() => nombresDelPaquete({ nitEmisor: '12345678901', anio: 2026, consecutivo: 1 })).toThrow();
     expect(() => nombresDelPaquete({ nitEmisor: '900373076', anio: 2026, consecutivo: 0 })).toThrow();

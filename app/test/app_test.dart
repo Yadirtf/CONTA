@@ -9,6 +9,7 @@ import 'funcionalidades/clientes/dobles.dart';
 import 'funcionalidades/configuracion_dian/dobles.dart';
 import 'funcionalidades/empresas/dobles.dart';
 import 'funcionalidades/miembros/dobles.dart';
+import 'funcionalidades/notas/dobles.dart';
 import 'funcionalidades/productos/dobles.dart';
 import 'funcionalidades/ventas/dobles.dart';
 import 'funcionalidades/verificacion/dobles.dart';
@@ -29,6 +30,7 @@ void main() {
         clientes: RepositorioDeClientesFalso(),
         productos: RepositorioDeProductosFalso(),
         ventas: RepositorioDeVentasFalso(),
+        notas: RepositorioDeNotasFalso(),
         comprobantes: colaDePrueba(RepositorioDeVentasFalso(), CompartidorFalso()),
         verificacion: RepositorioDeVerificacionFalso(),
         configuracionDian: RepositorioDeConfiguracionDianFalso(),
@@ -55,6 +57,7 @@ void main() {
         clientes: RepositorioDeClientesFalso(),
         productos: RepositorioDeProductosFalso(),
         ventas: RepositorioDeVentasFalso(),
+        notas: RepositorioDeNotasFalso(),
         comprobantes: colaDePrueba(RepositorioDeVentasFalso(), CompartidorFalso()),
         verificacion: RepositorioDeVerificacionFalso(),
         configuracionDian: RepositorioDeConfiguracionDianFalso(),

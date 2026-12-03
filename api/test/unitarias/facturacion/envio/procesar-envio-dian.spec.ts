@@ -25,7 +25,7 @@ function memoria() {
     envios: {
       buscar: () => Promise.resolve(EnvioDian.reconstituir(envio.instantanea())),
       buscarPorCufe: () => Promise.resolve(null),
-      documentoDe: () => Promise.resolve({ xmlFirmado: '<Invoice/>', nitEmisor: '900373076', anio: 2026, consecutivo: 1 }),
+      documentoDe: () => Promise.resolve({ xmlFirmado: '<Invoice/>', nitEmisor: '900373076', anio: 2026, consecutivo: 1, tipo: 'factura' }),
       siguienteConsecutivo: () => Promise.resolve(1),
       crear: () => Promise.resolve(),
       actualizar: (nuevo) => {

@@ -224,10 +224,16 @@ Como cajero, quiero emitir el documento POS electrónico, para ventas rápidas d
   - El software POS sale del entorno (`DIAN_HAB_POS_*`) hasta EP-07.
 - Módulos: `api/src/modulos/facturacion/` (dominio `documentos/`, `dian-directa/ubl/`) y `app/lib/funcionalidades/ventas/`.
 
-**HU-06.03 Notas crédito y débito** (M, M)
+**HU-06.03 Notas crédito y débito** (M, M) — En revisión
 Como contador, quiero corregir una factura con una nota, porque las facturas no se editan.
 - Dada una factura aceptada, cuando emito una nota crédito total, entonces la factura queda referenciada y no se modifica.
 - No existe en la API ninguna operación que edite o borre un documento enviado.
+- Hecho en [ADR-0018](../decisiones/0018-notas-credito-y-debito.md):
+  - Nota crédito (devolución, anulación, rebaja, ajuste de precio) y débito (intereses, gastos, cambio de valor, otros) sobre una factura aceptada. Las líneas de crédito salen de la factura guardada; la app nunca manda montos para ellas.
+  - Series NC y ND sin huecos. La base no deja acreditar más de lo vendido, ni con notas a la vez.
+  - XML `CreditNote` y `DebitNote` con CUDE y `BillingReference`, validados contra el XSD de UBL 2.1; van por la cola de la DIAN con prefijo `nc` o `nd`.
+  - Solo dueño y contador. En la app, «Corregir» desde «Mis ventas».
+- Módulos: `api/src/modulos/facturacion/` (dominio `notas/`) y `app/lib/funcionalidades/notas/`.
 
 **HU-06.04 Cola de envío y reintentos** (M, M)
 Como dueño, quiero que mis facturas se envíen aunque la DIAN esté caída, para no perder ventas.
@@ -250,7 +256,7 @@ Como administrador, quiero poder cambiar al proveedor externo por configuración
 
 #### EP-07. Asistente de habilitación DIAN en la consola — Prioridad M
 
-**HU-07.04 Pantalla de configuración DIAN por empresa** (M, M) **[VS]** — En revisión
+**HU-07.04 Pantalla de configuración DIAN por empresa** (M, M) **[VS]** — Hecha
 Como dueño, quiero cargar en una pantalla los datos que pide la DIAN para facturar, para no depender de variables de entorno ni del comando `facturacion:configurar`.
 - Va primero en EP-07 (decidido por Inge el 2026-11-27): la lista de pasos (HU-07.01) usa estos datos como evidencia.
 - Datos fiscales del facturador validados en la API (NIT con dígito de verificación, razón social, tipo de persona, responsabilidades, dirección y correo).

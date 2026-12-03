@@ -4,6 +4,7 @@ import { RELOJ, type Reloj, type UnidadDeTrabajo } from '../../compartido/aplica
 import { BaseDeDatos } from '../../compartido/infraestructura/persistencia/base-de-datos.js';
 import { UnidadDeTrabajoPostgres } from '../../compartido/infraestructura/persistencia/unidad-de-trabajo-postgres.js';
 import { CompletarEmisionesPendientes, LOTE_DE_EMISIONES } from './aplicacion/comandos/completar-emisiones-pendientes.js';
+import { CompletarNotasPendientes, LOTE_DE_NOTAS } from './aplicacion/comandos/completar-notas-pendientes.js';
 import { EnviarCorreosPendientes, LOTE_DE_CORREOS } from './aplicacion/comandos/enviar-correos-pendientes.js';
 import { ProcesarEnvioDian } from './aplicacion/comandos/procesar-envio-dian.js';
 import { LOTE_POR_DEFECTO, ProcesarTrabajosVencidos } from './aplicacion/comandos/procesar-trabajos-vencidos.js';
@@ -56,13 +57,16 @@ export const PROVEEDORES_DE_ENVIO_DIAN: Provider[] = [
       new DespertadorEnProceso(async () => {
         // Primero termina las ventas sin firmar (HU-06.01), que dejan envíos nuevos en la cola; después los envíos.
         const emisiones = await modulo.get(CompletarEmisionesPendientes).ejecutar();
+        // Y las notas sin firmar (HU-06.03), que también dejan envíos nuevos.
+        const notas = await modulo.get(CompletarNotasPendientes).ejecutar();
         const { tomados } = await modulo.get(ProcesarTrabajosVencidos).ejecutar();
         // Al final los correos de las facturas que la DIAN aceptó (HU-06.08).
         const correos = await modulo.get(EnviarCorreosPendientes).ejecutar();
         // Los correos cuentan solo los que avanzaron: uno que falla siempre no debe hacer sonar el despertador sin parar (N1).
         const correosAvanzados = correos.tomados - correos.conError;
         return {
-          lleno: tomados >= LOTE_POR_DEFECTO || emisiones.tomados >= LOTE_DE_EMISIONES || correosAvanzados >= LOTE_DE_CORREOS,
+          lleno: tomados >= LOTE_POR_DEFECTO || emisiones.tomados >= LOTE_DE_EMISIONES ||
+            notas.tomados >= LOTE_DE_NOTAS || correosAvanzados >= LOTE_DE_CORREOS,
         };
       }),
     inject: [ModuleRef],

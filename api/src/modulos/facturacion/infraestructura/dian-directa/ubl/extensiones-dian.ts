@@ -1,6 +1,6 @@
 import { Nit } from '../../../../../compartido/dominio/index.js';
 import type { ConfiguracionDian } from '../../../aplicacion/puertos/generador-de-documento-electronico.js';
-import type { Factura } from '../../../dominio/index.js';
+import type { Factura, NotaElectronica } from '../../../dominio/index.js';
 import { el, grupo, type NodoXml } from '../xml/escritor-xml.js';
 import { AGENCIA_DIAN, NIT_DIAN, URL_DE_CONSULTA } from './constantes-dian.js';
 import { codigoDeSeguridadDelSoftware } from './cufe.js';
@@ -15,11 +15,29 @@ export function extensionesDian(
   cufe: string,
   adicionales: readonly NodoXml[] = [],
 ): NodoXml {
+  return extensiones(controlDeNumeracion(factura), factura.numero.aTexto(), configuracion, cufe, adicionales);
+}
+
+/**
+ * Las de una nota crédito o débito (HU-06.03): sin sts:InvoiceControl, porque la DIAN no autoriza rangos para las
+ * notas (anexo 13.2 y 13.3); el resto es igual a la factura, con su CUDE en el QR.
+ */
+export function extensionesDianDeNota(nota: NotaElectronica, configuracion: ConfiguracionDian, cude: string): NodoXml {
+  return extensiones(false, nota.numero.aTexto(), configuracion, cude, []);
+}
+
+function extensiones(
+  control: NodoXml | false,
+  numero: string,
+  configuracion: ConfiguracionDian,
+  cufe: string,
+  adicionales: readonly NodoXml[],
+): NodoXml {
   return grupo('ext:UBLExtensions', [
     grupo('ext:UBLExtension', [
       grupo('ext:ExtensionContent', [
         grupo('sts:DianExtensions', [
-          controlDeNumeracion(factura),
+          control,
           grupo('sts:InvoiceSource', [
             el('cbc:IdentificationCode', 'CO', {
               listAgencyID: '6',
@@ -30,7 +48,7 @@ export function extensionesDian(
           proveedorDelSoftware(configuracion),
           el(
             'sts:SoftwareSecurityCode',
-            codigoDeSeguridadDelSoftware(configuracion.idSoftware, configuracion.pinSoftware, factura.numero.aTexto()),
+            codigoDeSeguridadDelSoftware(configuracion.idSoftware, configuracion.pinSoftware, numero),
             AGENCIA_DIAN,
           ),
           grupo('sts:AuthorizationProvider', [

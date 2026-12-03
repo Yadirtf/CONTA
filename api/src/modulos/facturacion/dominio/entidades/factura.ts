@@ -1,20 +1,15 @@
-import { Dinero, ErrorDominio } from '../../../../compartido/dominio/index.js';
+import { type Dinero, ErrorDominio } from '../../../../compartido/dominio/index.js';
 import type { ClaseDeDocumento } from '../documentos/clase-de-documento.js';
 import type { PuntoDeVenta } from '../documentos/punto-de-venta.js';
 import { cabeEnPos } from '../documentos/tope-del-pos.js';
 import type { MomentoDeEmision } from '../objetos-valor/momento-de-emision.js';
 import type { NumeroDeFactura } from '../objetos-valor/numero-de-factura.js';
 import type { Participante } from '../objetos-valor/participante.js';
-import { TARIFAS_IVA, type TarifaIva } from '../objetos-valor/tarifa-iva.js';
 import type { LineaDeFactura } from './linea-de-factura.js';
 import type { ResolucionDeNumeracion } from './resolucion-de-numeracion.js';
+import { type SubtotalIva, totalesDeLineas } from './totales-de-lineas.js';
 
-/** IVA de la factura agrupado por tarifa: base gravable y valor (suma de las líneas). */
-export interface SubtotalIva {
-  readonly tarifa: TarifaIva;
-  readonly base: Dinero;
-  readonly valor: Dinero;
-}
+export type { SubtotalIva } from './totales-de-lineas.js';
 
 export interface FormaDePago {
   readonly metodo: 'contado' | 'credito';
@@ -48,15 +43,13 @@ export class Factura {
     /** La caja de la venta: solo el tiquete POS la lleva. */
     readonly puntoDeVenta: PuntoDeVenta | null,
   ) {
-    this.totalBruto = Dinero.total(lineas.map((l) => l.valor));
-    this.totalIva = Dinero.total(lineas.map((l) => l.iva));
-    this.total = this.totalBruto.sumar(this.totalIva);
-    this.subtotalesIva = TARIFAS_IVA.flatMap((tarifa) => {
-      const deLaTarifa = lineas.filter((l) => l.tarifaIva === tarifa);
-      if (deLaTarifa.length === 0) return [];
-      return [{ tarifa, base: Dinero.total(deLaTarifa.map((l) => l.valor)), valor: Dinero.total(deLaTarifa.map((l) => l.iva)) }];
-    });
-    this.baseGravable = Dinero.total(this.subtotalesIva.map((s) => s.base));
+    ({
+      totalBruto: this.totalBruto,
+      totalIva: this.totalIva,
+      baseGravable: this.baseGravable,
+      total: this.total,
+      subtotalesIva: this.subtotalesIva,
+    } = totalesDeLineas(lineas));
   }
 
   /** La clase la fija la resolución: un número POS solo puede ser de un tiquete POS. */

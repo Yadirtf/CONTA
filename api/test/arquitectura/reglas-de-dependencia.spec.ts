@@ -15,7 +15,8 @@ function depcruise(carpeta: string, formato: 'json' | 'err-long') {
   return spawnSync(
     process.execPath,
     ['node_modules/dependency-cruiser/bin/dependency-cruiser.mjs', carpeta, '--config', '.dependency-cruiser.cjs', '--output-type', formato],
-    { cwd: raiz, encoding: 'utf8' },
+    // El JSON del código real ya pasa de 1 MB (el tope por omisión de spawnSync): se da margen.
+    { cwd: raiz, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
   );
 }
 

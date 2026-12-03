@@ -94,4 +94,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No tienes permiso'), findsOneWidget);
   });
+
+  testWidgets('HU-06.03: «Corregir» solo en facturas aprobadas y solo si la composición lo permite', (tester) async {
+    final api = RepositorioDeVentasFalso()
+      ..respuestaDeRecientes = Exito([
+        _reciente('1', EstadoDeLaVenta.aceptada),
+        _reciente('2', EstadoDeLaVenta.pendiente),
+        _reciente('3', EstadoDeLaVenta.aceptada, documento: DocumentoDeLaVenta.pos),
+      ]);
+    final corregidas = <String>[];
+    await tester.pumpWidget(
+      conTema(
+        PantallaMisVentas(
+          repositorio: api,
+          empresaId: 'e1',
+          cola: colaDePrueba(api, CompartidorFalso()),
+          alCorregir: (v) async => corregidas.add(v.id),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Corregir venta SETP990000001'), findsOneWidget);
+    expect(find.byTooltip('Corregir venta SETP990000002'), findsNothing);
+    expect(find.byTooltip('Corregir venta SETP990000003'), findsNothing);
+    await tester.tap(find.byTooltip('Corregir venta SETP990000001'));
+    await tester.pumpAndSettle();
+    expect(corregidas, ['1']);
+
+    await tester.pumpWidget(conTema(PantallaMisVentas(repositorio: api, empresaId: 'e1', cola: colaDePrueba(api, CompartidorFalso()))));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Corregir venta SETP990000001'), findsNothing);
+  });
 }

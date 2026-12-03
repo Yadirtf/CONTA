@@ -1,4 +1,4 @@
-import type { RespuestaDeLaDian } from '../../dominio/index.js';
+import type { RespuestaDeLaDian, TipoDeDocumentoEnviado } from '../../dominio/index.js';
 import type { CertificadoDeFirma } from '../firma/certificado-de-firma.js';
 
 /** Datos para firmar el mensaje y entrar al set de pruebas. Los entrega ProveedorDeAccesoDian. */
@@ -14,6 +14,8 @@ export interface DocumentoParaEnviar {
   readonly nitEmisor: string;
   readonly anio: number;
   readonly consecutivo: number;
+  /** Factura, nota crédito o nota débito: cambia el prefijo del nombre (fv, nc, nd). Si no viene, factura. */
+  readonly tipo?: TipoDeDocumentoEnviado;
 }
 
 /** Acuse de recibo: la DIAN tomó el ZIP para validarlo (ZipKey), o lo rechazó de entrada. */

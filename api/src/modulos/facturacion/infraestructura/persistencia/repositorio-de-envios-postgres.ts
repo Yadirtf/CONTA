@@ -1,7 +1,14 @@
 import { and, eq, max, sql } from 'drizzle-orm';
 import type { Ejecutor } from '../../../../compartido/infraestructura/persistencia/base-de-datos.js';
-import type { DocumentoDelEnvio, RepositorioDeEnvios } from '../../aplicacion/puertos/repositorio-de-envios.js';
-import { claseDeDocumento, EnvioDian, ESTADOS_DEL_ENVIO, RespuestaDeLaDian, type EstadoDelEnvio } from '../../dominio/index.js';
+import type { DocumentoDelEnvio, DocumentoPorEnviar, RepositorioDeEnvios } from '../../aplicacion/puertos/repositorio-de-envios.js';
+import {
+  claseDeDocumento,
+  EnvioDian,
+  ESTADOS_DEL_ENVIO,
+  RespuestaDeLaDian,
+  tipoDeDocumentoEnviado,
+  type EstadoDelEnvio,
+} from '../../dominio/index.js';
 import { enviosDian } from './tablas-envio-dian.js';
 import { respuestasDeAceptacion } from './tabla-respuestas-de-aceptacion.js';
 
@@ -13,6 +20,7 @@ const COLUMNAS_DEL_ESTADO = {
   cufe: enviosDian.cufe,
   numero: enviosDian.numero,
   clase: enviosDian.clase,
+  tipo: enviosDian.tipo,
   estado: enviosDian.estado,
   zipKey: enviosDian.zipKey,
   intentos: enviosDian.intentos,
@@ -38,18 +46,19 @@ export class RepositorioDeEnviosPostgres implements RepositorioDeEnvios {
     return this.unoDonde(eq(enviosDian.cufe, cufe));
   }
 
-  async documentoDe(id: string): Promise<DocumentoDelEnvio | null> {
+  async documentoDe(id: string): Promise<DocumentoPorEnviar | null> {
     const [fila] = await this.ejecutor
       .select({
         xmlFirmado: enviosDian.xmlFirmado,
         nitEmisor: enviosDian.nitEmisor,
         anio: enviosDian.anio,
         consecutivo: enviosDian.consecutivo,
+        tipo: enviosDian.tipo,
       })
       .from(enviosDian)
       .where(eq(enviosDian.id, id))
       .limit(1);
-    return fila ?? null;
+    return fila ? { ...fila, tipo: tipoDeDocumentoEnviado(fila.tipo) } : null;
   }
 
   async siguienteConsecutivo(anio: number): Promise<number> {
@@ -71,6 +80,7 @@ export class RepositorioDeEnviosPostgres implements RepositorioDeEnvios {
       cufe: envio.cufe,
       numero: envio.instantanea().numero,
       clase: envio.clase,
+      tipo: envio.tipo,
     });
   }
 
@@ -120,6 +130,7 @@ function aEnvio(f: FilaDelEstado): EnvioDian {
     cufe: f.cufe,
     numero: f.numero,
     clase: claseDeDocumento(f.clase),
+    tipo: tipoDeDocumentoEnviado(f.tipo),
     estado: estadoValido(f.estado),
     zipKey: f.zipKey,
     intentos: f.intentos,

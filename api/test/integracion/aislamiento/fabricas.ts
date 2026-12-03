@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { comoEmpresa, nuevoId } from './base-de-pruebas.js';
 import { FABRICAS_DE_CORREOS } from './fabricas-de-correos.js';
+import { FABRICAS_DE_NOTAS } from './fabricas-de-notas.js';
 
 /**
  * Registro de tablas de negocio para la prueba de aislamiento (HU-01.05).
@@ -309,6 +310,7 @@ export const FABRICAS: Readonly<Record<string, FabricaDeFilas>> = {
     },
   },
   ...FABRICAS_DE_CORREOS,
+  ...FABRICAS_DE_NOTAS,
 };
 
 /** Para tablas hijas: crea la empresa (si es nueva) y deja la transacción como esa empresa. */

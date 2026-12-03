@@ -1,5 +1,11 @@
 import type { ContextoEmpresa, Reloj, UnidadDeTrabajo } from '../../../../compartido/aplicacion/index.js';
-import { type ClaseDeDocumento, EnvioDian, MomentoDeEmision, type EstadoDelEnvio } from '../../dominio/index.js';
+import {
+  type ClaseDeDocumento,
+  EnvioDian,
+  MomentoDeEmision,
+  type EstadoDelEnvio,
+  type TipoDeDocumentoEnviado,
+} from '../../dominio/index.js';
 import type { Despertador } from '../puertos/cola-de-trabajos.js';
 import type { DocumentoElectronico } from '../puertos/generador-de-documento-electronico.js';
 import type { RepositoriosDeEnvio } from '../puertos/repositorios-de-envio.js';
@@ -11,6 +17,8 @@ export interface SolicitudDeEnvio {
   readonly nitEmisor: string;
   /** Factura o tiquete POS (HU-06.02). Si no viene, factura. */
   readonly clase?: ClaseDeDocumento;
+  /** Factura (por omisión), nota crédito o nota débito (HU-06.03). */
+  readonly tipo?: TipoDeDocumentoEnviado;
 }
 
 export interface EnvioSolicitado {
@@ -39,7 +47,14 @@ export class SolicitarEnvioDian {
       if (existente) return { envioId: existente.id, estado: existente.estado, nuevo: false };
 
       const anio = Number(MomentoDeEmision.desde(ahora).fecha.slice(0, 4));
-      const envio = EnvioDian.solicitar(this.nuevoId(), solicitud.documento.cufe, solicitud.numero, ahora, solicitud.clase);
+      const envio = EnvioDian.solicitar(
+        this.nuevoId(),
+        solicitud.documento.cufe,
+        solicitud.numero,
+        ahora,
+        solicitud.clase,
+        solicitud.tipo,
+      );
       await envios.crear(envio, {
         xmlFirmado: solicitud.documento.xml,
         nitEmisor: solicitud.nitEmisor,
