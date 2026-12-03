@@ -135,6 +135,24 @@ El dueño carga en la app sus datos del RUT, sus resoluciones de factura y POS, 
 
 El comando `npm run facturacion:configurar` queda como respaldo para soporte.
 
+## Notas crédito y débito (HU-06.03)
+
+Una factura aceptada no se edita: se corrige con una nota. Decisión en [ADR-0018](../../../../Docs/decisiones/0018-notas-credito-y-debito.md).
+
+- **Endpoints.** `POST /ventas/:id/notas`, `GET /ventas/:id/notas` y `GET /notas/:id`, con `Permiso.AnularDocumentos` (dueño y contador) y `Cache-Control: no-store`. El cuerpo se lee estricto: un campo de otro concepto, un total o un precio responden 400.
+- **Líneas.** La devolución y la anulación gastan unidades de la factura; la rebaja y el ajuste de precio bajan pesos sin devolver mercancía; la nota débito trae cargos nuevos. Ninguna nota crédito pasa del saldo de cada línea (cantidad, base e IVA).
+- **Número.** Series NC y ND por empresa, sin huecos (`consecutivos_de_notas`).
+- **Emisión.** `RegistrarNota` guarda la nota y su emisión pendiente en una transacción; `EmitirNota` arma el XML con el emisor y el CUFE de la factura firmada, firma y encola. `CompletarNotasPendientes` termina las que fallaron (despertador y `/interno/trabajos/procesar`).
+
+| Capa | Archivo | Responsabilidad |
+| --- | --- | --- |
+| `dominio/notas/` | `pedido-de-nota.ts`, `lineas-de-credito.ts`, `cargos-de-debito.ts`, `nota-de-ajuste.ts`, `nota-electronica.ts`, `concepto-de-nota.ts`, `limites-de-notas.ts` | Leen el pedido, calculan las líneas con el saldo, validan la nota y arman el documento que va a la DIAN. |
+| `aplicacion/` | `comandos/registrar-nota.ts`, `comandos/emitir-nota.ts`, `comandos/completar-notas-pendientes.ts`, `consultas/consultar-nota.ts`, `consultas/listar-notas-de-venta.ts`, `notas/` | Casos de uso, errores con código y huella del pedido. |
+| `infraestructura/dian-directa/ubl/` | `generador-de-notas-ubl.ts`, `perfil-de-nota.ts`, `referencia-ubl.ts`, `cude-de-nota.ts` | `CreditNote` y `DebitNote` con CUDE (PIN) y la referencia a la factura. |
+| `infraestructura/persistencia/notas/` | `repositorio-de-notas-postgres.ts`, `series-de-notas-postgres.ts`, `cola-de-emision-de-notas-postgres.ts`, `notas-pendientes-postgres.ts` | Tablas de notas, serie, bandeja y reparador. |
+| `presentacion/http/notas/` | `notas.controller.ts`, `lectura-de-nota.ts`, `respuesta-nota.ts`, `traductor-de-errores-de-notas.ts` | HTTP. |
+| `migraciones/0013_notas.sql` | | Tablas con RLS forzado y solo inserción, serie de a uno, candado por venta, saldo en disparadores diferidos, tipo del envío amarrado a su XML. |
+
 ## Reglas del anexo que se aplican
 
 - **CUFE** (11.2): `SHA-384(NumFac + FecFac + HorFac + ValFac + 01 + ValImp1 + 04 + ValImp2 + 03 + ValImp3 + ValTot + NitFE + NumAdq + ClTec + TipoAmbiente)`, con los mismos textos que quedan en el XML. La prueba reproduce el ejemplo oficial de la sección 11.2.1.
@@ -183,4 +201,4 @@ El XML se escribe sin indentación ni espacios y con el orden del esquema, siemp
 - Alertas de rango por agotarse: HU-06.07.
 - Certificado por empresa (hoy sigue en `DIAN_HAB_P12_*`) y cifrado de sobre: HU-07.02.
 - Pasos de habilitación y diagnóstico con la DIAN: HU-07.01 y HU-07.03.
-- INC, ICA, descuentos, cargos, retenciones, otras monedas y notas crédito y débito: EP-06.
+- INC, ICA, descuentos, cargos, retenciones y otras monedas: EP-06. Notas sobre el tiquete POS (nota de ajuste del documento equivalente): historia aparte.
