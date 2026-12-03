@@ -14,7 +14,12 @@ export 'centavos.dart';
 export 'comprobante.dart';
 export 'documento_de_la_venta.dart';
 export 'medio_de_pago.dart';
+export 'articulos_recordados.dart';
+export 'cuaderno_sin_conexion.dart';
 export 'venta.dart';
+export 'venta_en_espera.dart';
+export 'trazabilidad_sin_conexion.dart';
+export 'venta_sin_conexion.dart';
 
 /// Contrato con la API de ventas. Todo se pide dentro de un negocio (X-Empresa).
 abstract interface class RepositorioDeVentas {

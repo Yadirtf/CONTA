@@ -18,3 +18,16 @@ Membresia? _membresia(Map<dynamic, dynamic> d) {
     exigeSegundoPaso: d['exigeSegundoFactor'] == true,
   );
 }
+
+/// La empresa como la manda la API, para recordarla en el celular (HU-06.05) y leerla igual con [empresaDeJson].
+Map<String, Object?> jsonDeEmpresa(Empresa e) => {
+  'id': e.id,
+  'razonSocial': e.razonSocial,
+  if (e.membresia case final m?) ...{
+    'rol': m.rol.codigo,
+    'modo': m.modo.codigo,
+    'estado': m.invitada ? 'invitada' : 'activa',
+    'permisos': m.permisos.toList(),
+    'exigeSegundoFactor': m.exigeSegundoPaso,
+  },
+};

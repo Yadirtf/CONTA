@@ -1,6 +1,7 @@
 import 'package:conta_app/funcionalidades/ventas/dominio/ventas.dart';
 import 'package:conta_app/funcionalidades/ventas/presentacion/controlador_de_estado.dart';
 import 'package:conta_app/funcionalidades/ventas/presentacion/controlador_de_venta.dart';
+import 'package:conta_app/funcionalidades/ventas/presentacion/resultado_de_la_venta.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'dobles.dart';
@@ -17,7 +18,7 @@ void main() {
       expect(venta.aviso, 'Sin conexión');
       expect(venta.carrito.vacio, isFalse);
       final emitida = await venta.confirmar();
-      expect(emitida?.numero, 'SETP990000000');
+      expect((emitida! as VentaRegistrada).venta.numero, 'SETP990000000');
       expect(api.pedidos.map((p) => p.id).toSet(), hasLength(1));
       // Después de vender, la siguiente empieza vacía, en efectivo, a consumidor final y con otro id.
       expect(venta.carrito.vacio, isTrue);

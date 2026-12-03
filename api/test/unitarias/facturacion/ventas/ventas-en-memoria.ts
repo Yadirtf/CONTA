@@ -3,7 +3,7 @@ import type { CatalogoDeVenta } from '../../../../src/modulos/facturacion/aplica
 import type { IntentoDeCorreo } from '../../../../src/modulos/facturacion/aplicacion/puertos/repositorio-de-correos.js';
 import type { FacturaDeLaVenta } from '../../../../src/modulos/facturacion/aplicacion/puertos/repositorio-de-ventas.js';
 import type { RepositoriosDeVenta } from '../../../../src/modulos/facturacion/aplicacion/puertos/repositorios-de-venta.js';
-import { type ArticuloDelCatalogo, CorreoDeFactura, type Participante, ResolucionDeNumeracion, type Venta } from '../../../../src/modulos/facturacion/dominio/index.js';
+import { type ArticuloDelCatalogo, CorreoDeFactura, numeroProvisional, type Participante, ResolucionDeNumeracion, type Venta } from '../../../../src/modulos/facturacion/dominio/index.js';
 import { adquirenteDePrueba, emisorDePrueba } from '../datos-de-prueba.js';
 import { arroz, gaseosa } from './apoyo.js';
 
@@ -24,6 +24,8 @@ export class VentasEnMemoria implements UnidadDeTrabajo<RepositoriosDeVenta> {
   /** HU-06.02: la resolución del tiquete POS; sin ella, todo sale con factura. */
   resolucionPos: ResolucionDeNumeracion | null = null;
   siguiente = 990000000;
+  /** El último número de la resolución: con el de siempre, el rango se agota a la cuarta venta. */
+  ultimoDelRango = 990000002;
   ventasDelDia = 0;
   cupoDePersonaAgotado = false;
   /** HU-07.04: «siempre factura» y la clave técnica de la resolución de factura. */
@@ -35,6 +37,8 @@ export class VentasEnMemoria implements UnidadDeTrabajo<RepositoriosDeVenta> {
   readonly facturas = new Map<string, FacturaDeLaVenta>();
   readonly correos = new Map<string, CorreoDeFactura>();
   readonly intentosDeCorreo: IntentoDeCorreo[] = [];
+  /** HU-06.05: número provisional de cada venta hecha sin internet, por id de venta. */
+  readonly provisionales = new Map<string, { usuarioId: string; provisional: string; vendidaEn: Date | null }>();
 
   ejecutar<T>(_contexto: ContextoEmpresa, trabajo: (r: RepositoriosDeVenta) => Promise<T>): Promise<T> {
     const antes = this.siguiente;
@@ -97,6 +101,29 @@ export class VentasEnMemoria implements UnidadDeTrabajo<RepositoriosDeVenta> {
         registrarIntento: (intento) => Promise.resolve(void this.intentosDeCorreo.push(intento)),
       },
       preferencias: { siempreFactura: () => Promise.resolve(this.siempreFactura) },
+      sinConexion: {
+        // Como la base: la serie es de quien registró la venta, y un número provisional es de una sola venta de la serie.
+        registrar: (ventaId, venta) => {
+          const usuarioId = this.guardadas.get(ventaId)?.datos.creadaPor ?? '';
+          const provisional = numeroProvisional(venta);
+          const ocupado = [...this.provisionales.values()].some((p) => p.usuarioId === usuarioId && p.provisional === provisional);
+          if (this.provisionales.has(ventaId) || ocupado) return Promise.resolve(false);
+          this.provisionales.set(ventaId, { usuarioId, provisional, vendidaEn: venta.vendidaEn });
+          return Promise.resolve(true);
+        },
+        provisionalDe: (ventaId) => Promise.resolve(this.provisionales.get(ventaId)?.provisional ?? null),
+        series: (limite) => {
+          const porSerie = new Map<string, { usuarioId: string; dispositivo: string; secuencias: number[] }>();
+          for (const { usuarioId, provisional } of this.provisionales.values()) {
+            const [, dispositivo = '', secuencia = '0'] = provisional.split('-');
+            const llave = `${usuarioId}/${dispositivo}`;
+            const serie = porSerie.get(llave) ?? { usuarioId, dispositivo, secuencias: [] };
+            porSerie.set(llave, { ...serie, secuencias: [...serie.secuencias, Number(secuencia)] });
+          }
+          return Promise.resolve([...porSerie.values()].slice(0, limite).map((s) => ({ ...s, ultimaLlegada: new Date(0) })));
+        },
+        recientes: () => Promise.resolve([]),
+      },
       numeracion: {
         emisor: () => Promise.resolve(this.emisor),
         resolucionVigente: (_fecha, clase) =>
@@ -108,7 +135,7 @@ export class VentasEnMemoria implements UnidadDeTrabajo<RepositoriosDeVenta> {
         resolucion: (id) => Promise.resolve(id === 'rpos' ? this.resolucionPos : this.resolucion),
         claveTecnica: () => Promise.resolve(this.claveDelRango),
         reservarConsecutivo: () => {
-          if (this.siguiente > 990000002) return Promise.resolve(null);
+          if (this.siguiente > this.ultimoDelRango) return Promise.resolve(null);
           this.siguiente += 1;
           return Promise.resolve(this.siguiente - 1);
         },

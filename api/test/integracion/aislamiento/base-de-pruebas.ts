@@ -26,6 +26,7 @@ const SEMBRADAS = [
   'conta.intentos_correo_de_factura',
   'conta.correos_de_factura',
   'conta.respuestas_de_aceptacion',
+  'conta.ventas_sin_conexion',
   'conta_sistema.cola_emision_ventas',
   'conta.emisiones_de_venta',
   'conta.lineas_de_venta',

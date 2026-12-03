@@ -172,6 +172,23 @@ Decisión en [ADR-0019](../../../../Docs/decisiones/0019-reintentos-por-tiempo-y
 | `presentacion/http/` | `alertas-internas.controller.ts` | `GET /interno/alertas` con el token interno, fuera de OpenAPI. |
 | `migraciones/0014_cola_y_contingencia.sql` | | Transiciones del envío vigiladas por la base (cierra «aceptado» sin respuesta de la DIAN) y la tabla de alertas. |
 
+## Vender sin internet (HU-06.05)
+
+Decisión en [ADR-0020](../../../../Docs/decisiones/0020-vender-sin-internet-con-numero-provisional.md). Sin señal, la app guarda la venta con un número provisional `P-<dispositivo>-<secuencia>` y la manda al volver la conexión por el mismo `POST /ventas`, con `sinConexion`. La API la numera y firma con la hora de llegada (FAD09e) y guarda lo que dijo el celular solo para enlazar el recibo con la factura.
+
+| Capa | Archivo | Responsabilidad |
+| --- | --- | --- |
+| `dominio/ventas/` | `venta-sin-conexion.ts` | Forma del dispositivo, la secuencia y la hora declarada (una fecha que no existe se rechaza); una hora imposible (5 minutos al futuro, 30 días atrás) queda como dudosa, sin rechazar; el número provisional. Puros. |
+| `dominio/ventas/` | `serie-provisional.ts` | Resumen de la serie de una persona en un celular: recibidas, la más alta, los recibos que faltan y los que llegaron fuera de orden (hasta 50). Puro. |
+| `aplicacion/consultas/` | `consultar-trazabilidad-sin-conexion.ts` | Trazabilidad para el dueño y el contador (`VerInformes`): las 50 series más recientes y los 100 recibos más recientes con su factura y quién los cobró. |
+| `aplicacion/puertos/`, `infraestructura/identidad/` | `celulares-de-quien-vende.ts`, `celulares-con-identidad.ts` | Quién cobró (celular enmascarado), por la API pública de identidad. |
+| `aplicacion/comandos/` | `registrar-venta.ts` | Enlaza el provisional en la misma transacción que la venta; si choca, factura igual sin enlazarlo. Un reenvío de una venta que ya llegó con señal es la misma venta, y solo quien la cobró enlaza su provisional. |
+| `aplicacion/puertos/` | `ventas-sin-conexion.ts` | Puerto del registro de provisionales. |
+| `infraestructura/persistencia/ventas/` | `ventas-sin-conexion-postgres.ts`, `tabla-ventas-sin-conexion.ts` | Tabla con RLS, solo inserción. |
+| `presentacion/http/ventas/` | `lectura-de-venta.ts`, `respuesta-venta.ts` | Lee `sinConexion` sin campos de más y devuelve `provisional`. |
+| `presentacion/http/ventas/` | `ventas-sin-conexion.controller.ts`, `respuesta-trazabilidad-sin-conexion.ts` | `GET /ventas-sin-conexion` con `@Requiere(Permiso.VerInformes)` y `no-store`. |
+| `migraciones/0015_ventas_sin_conexion.sql` | | `conta.ventas_sin_conexion`: la serie a nombre de quien registró la venta (`usuario_id` lo pone el disparador), un provisional por venta y por serie, la hora válida o NULL, y solo para una venta que se emite ahora o a la hora que dice el celular. |
+
 ## Reglas del anexo que se aplican
 
 - **CUFE** (11.2): `SHA-384(NumFac + FecFac + HorFac + ValFac + 01 + ValImp1 + 04 + ValImp2 + 03 + ValImp3 + ValTot + NitFE + NumAdq + ClTec + TipoAmbiente)`, con los mismos textos que quedan en el XML. La prueba reproduce el ejemplo oficial de la sección 11.2.1.
@@ -218,6 +235,7 @@ El XML se escribe sin indentación ni espacios y con el orden del esquema, siemp
 - Envío en producción (`SendBillAsync`): con la habilitación (EP-07). Hoy el envío va al set de pruebas.
 - Pantalla de alertas en la consola: con el inicio de sesión de la consola (ADR-0013). Alerta al dueño en la app: incremento siguiente (ADR-0019).
 - Alertas de rango por agotarse: HU-06.07.
+- Factura de contingencia del facturador (numeración propia, transmisión tipo 03 en 30 días): historia aparte (ADR-0020).
 - Certificado por empresa (hoy sigue en `DIAN_HAB_P12_*`) y cifrado de sobre: HU-07.02.
 - Pasos de habilitación y diagnóstico con la DIAN: HU-07.01 y HU-07.03.
 - INC, ICA, descuentos, cargos, retenciones y otras monedas: EP-06. Notas sobre el tiquete POS (nota de ajuste del documento equivalente): historia aparte.

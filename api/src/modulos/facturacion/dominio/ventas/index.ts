@@ -12,3 +12,12 @@ export { lineaDeVenta, type LineaDeVenta } from './linea-de-venta.js';
 export { codigoDianDe, MEDIOS_DE_PAGO, medioDePago, type MedioDePago } from './medio-de-pago.js';
 export { pedidoDeVenta, type PedidoDeVenta, textoCanonicoDe } from './pedido-de-venta.js';
 export { type DatosDeVenta, Venta } from './venta.js';
+export {
+  ADELANTO_MAXIMO_MS,
+  ANTIGUEDAD_MAXIMA_MS,
+  numeroProvisional,
+  conHoraRevisada,
+  ventaSinConexion,
+  type VentaSinConexion,
+} from './venta-sin-conexion.js';
+export { MAXIMO_DE_NUMEROS_A_MOSTRAR, resumenDeLaSerie, type ResumenDeLaSerie } from './serie-provisional.js';

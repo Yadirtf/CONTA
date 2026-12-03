@@ -3,6 +3,7 @@
 import 'carrito.dart';
 import 'documento_de_la_venta.dart';
 import 'medio_de_pago.dart';
+import 'venta_sin_conexion.dart';
 
 /// A quién se le vende. Sin comprador, la factura va a consumidor final.
 final class CompradorDeLaVenta {
@@ -21,6 +22,7 @@ final class PedidoDeVenta {
     required this.medioDePago,
     this.comprador,
     this.pideFactura = false,
+    this.sinConexion,
   });
 
   final String id;
@@ -30,6 +32,9 @@ final class PedidoDeVenta {
 
   /// HU-06.02: el cliente pidió factura electrónica aunque vaya a consumidor final.
   final bool pideFactura;
+
+  /// HU-06.05: la venta se hizo sin internet y sale desde la cola del celular al volver la señal.
+  final DatosSinConexion? sinConexion;
 
   /// Con comprador siempre sale factura a su nombre; sin él, la API elige el documento (nunca se fuerza el POS).
   bool get conFactura => pideFactura || comprador != null;
@@ -60,6 +65,7 @@ final class VentaEmitida {
     required this.mensaje,
     this.documento = DocumentoDeLaVenta.factura,
     this.motivos = const [],
+    this.provisional,
   });
 
   final String id;
@@ -79,4 +85,7 @@ final class VentaEmitida {
 
   /// Por qué la DIAN no la aceptó, si la rechazó.
   final List<String> motivos;
+
+  /// HU-06.05: el recibo provisional («P-A1B2C3D4-0007») si se vendió sin internet.
+  final String? provisional;
 }

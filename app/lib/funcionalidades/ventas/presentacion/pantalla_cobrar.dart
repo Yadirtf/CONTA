@@ -7,7 +7,9 @@ import '../dominio/ventas.dart';
 import 'cola_de_comprobantes.dart';
 import 'controlador_de_venta.dart';
 import 'linea_para_cobrar.dart';
+import 'pantalla_guardada_sin_senal.dart';
 import 'pantalla_listo.dart';
+import 'resultado_de_la_venta.dart';
 import 'selector_de_medio.dart';
 
 /// Toque 2 y 3 de la venta (HU-06.01): revisar, elegir cómo paga y, si hace falta, a quién; y confirmar.
@@ -28,12 +30,15 @@ class PantallaCobrar extends StatelessWidget {
 
   Future<void> _confirmar(BuildContext context) async {
     final navegador = Navigator.of(context);
-    final emitida = await venta.confirmar();
-    if (emitida == null) return;
+    final resultado = await venta.confirmar();
+    if (resultado == null) return;
     navegador.pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            PantallaListo(repositorio: repositorio, empresaId: venta.empresaId, venta: emitida, cola: cola),
+        builder: (_) => switch (resultado) {
+          VentaRegistrada(:final venta) =>
+            PantallaListo(repositorio: repositorio, empresaId: this.venta.empresaId, venta: venta, cola: cola),
+          VentaGuardadaSinSenal(:final venta) => PantallaGuardadaSinSenal(venta: venta),
+        },
       ),
     );
   }
