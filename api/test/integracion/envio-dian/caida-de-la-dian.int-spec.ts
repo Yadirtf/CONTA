@@ -76,6 +76,7 @@ describe.skipIf(!hayBase || !hayDueno)('caída de la DIAN y alertas de contingen
 
   it('con la DIAN caída el documento sigue en cola y cada intento queda con su hora y su respuesta', async () => {
     const e = await pedidoHace(1);
+    // Más de 12 llamadas: antes de HU-06.04 el envío quedaba «fallido» a las 12.
     for (let i = 0; i < 14; i++) {
       await e.procesar.ejecutar(e.trabajo);
       await vencerEspera(e.envioId);
@@ -96,7 +97,7 @@ describe.skipIf(!hayBase || !hayDueno)('caída de la DIAN y alertas de contingen
       e.envioId,
     ]);
     expect(cola[0]?.n).toBe('1');
-  });
+  }, 60_000);
 
   it('cerca del plazo levanta una sola alerta «por-vencer», que se avisa a soporte una vez', async () => {
     const e = await pedidoHace(30);

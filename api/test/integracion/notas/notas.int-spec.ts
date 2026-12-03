@@ -125,9 +125,15 @@ describe.skipIf(!hayBase || !hayDueno)('notas crédito y débito (integración)'
     expect(await e.uow.ejecutar(e.duenio, ({ notas }) => notas.envioDe(notaId))).toBeNull();
     e.venta.acceso.falla = false;
     await dueno.query(`UPDATE conta_sistema.cola_emision_notas SET ejecutar_en = now() - interval '1 second' WHERE nota_id = $1`, [notaId]);
-    await e.reparador.ejecutar();
-    expect((await e.uow.ejecutar(e.duenio, ({ notas }) => notas.envioDe(notaId)))?.estado).toBe('pendiente');
-  });
+    // La base de CI guarda notas de corridas anteriores (conta_api no borra): el reparador toma lotes de todas las
+    // empresas, así que puede necesitar más de una vuelta para llegar a esta.
+    let envio = null;
+    for (let vuelta = 0; vuelta < 10 && !envio; vuelta++) {
+      await e.reparador.ejecutar();
+      envio = await e.uow.ejecutar(e.duenio, ({ notas }) => notas.envioDe(notaId));
+    }
+    expect(envio?.estado).toBe('pendiente');
+  }, 60_000);
 
   it('la API no puede editar ni borrar notas, líneas ni sus enlaces, ni saltar la serie', async () => {
     const e = await nuevo();
