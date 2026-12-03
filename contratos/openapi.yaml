@@ -1939,6 +1939,28 @@ components:
         - id
         - lineas
         - medioDePago
+    LineaDeVentaRespuesta:
+      type: object
+      properties:
+        orden:
+          type: number
+          example: 1
+          description: "El orden del producto en la factura: es el que piden las notas."
+        descripcion:
+          type: string
+          example: Gaseosa 400 ml
+        cantidad:
+          type: string
+          example: "3"
+        total:
+          type: string
+          example: "7500.00"
+          description: Con IVA.
+      required:
+        - orden
+        - descripcion
+        - cantidad
+        - total
     RespuestaVenta:
       type: object
       properties:
@@ -1970,6 +1992,10 @@ components:
         iva:
           type: string
           example: "1197.48"
+        lineas:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineaDeVentaRespuesta"
         estado:
           type: string
           enum:
@@ -1994,6 +2020,7 @@ components:
         - comprador
         - total
         - iva
+        - lineas
         - estado
         - mensaje
         - motivos
