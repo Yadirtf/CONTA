@@ -13,6 +13,21 @@ const MENSAJES: Readonly<Record<EstadoDeLaVenta, string>> = {
 
 const DEMORADA = 'Guardada. Hay una demora para enviarla a la DIAN; seguimos intentando.';
 
+/** Una línea de la venta, para elegir qué se devuelve en una nota (HU-06.03). */
+export class LineaDeVentaRespuesta {
+  @ApiProperty({ example: 1, description: 'El orden del producto en la factura: es el que piden las notas.' })
+  readonly orden!: number;
+
+  @ApiProperty({ example: 'Gaseosa 400 ml' })
+  readonly descripcion!: string;
+
+  @ApiProperty({ example: '3' })
+  readonly cantidad!: string;
+
+  @ApiProperty({ example: '7500.00', description: 'Con IVA.' })
+  readonly total!: string;
+}
+
 export class RespuestaVenta {
   @ApiProperty({ format: 'uuid' })
   readonly id!: string;
@@ -38,6 +53,9 @@ export class RespuestaVenta {
   @ApiProperty({ example: '1197.48' })
   readonly iva!: string;
 
+  @ApiProperty({ type: [LineaDeVentaRespuesta] })
+  readonly lineas!: LineaDeVentaRespuesta[];
+
   @ApiProperty({ enum: ESTADOS, description: 'pendiente (guardada, va a la DIAN), aceptada o rechazada.' })
   readonly estado!: EstadoDeLaVenta;
 
@@ -59,6 +77,12 @@ export function respuestaDeVenta({ venta, estado, motivos, demorada }: VentaConE
     comprador: datos.comprador.razonSocial,
     total: venta.total.aTexto(),
     iva: venta.iva.aTexto(),
+    lineas: datos.lineas.map((l, i) => ({
+      orden: i + 1,
+      descripcion: l.articulo.nombre,
+      cantidad: l.cantidad.aTexto(),
+      total: l.desglose.total.aTexto(),
+    })),
     estado,
     mensaje: estado === 'pendiente' && demorada ? DEMORADA : MENSAJES[estado],
     motivos: [...motivos],

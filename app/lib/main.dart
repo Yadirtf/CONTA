@@ -10,6 +10,7 @@ import 'funcionalidades/empresas/datos/repositorio_de_empresas_http.dart';
 import 'funcionalidades/miembros/datos/repositorio_de_miembros_http.dart';
 import 'funcionalidades/productos/datos/repositorio_de_productos_http.dart';
 import 'funcionalidades/salud/datos/repositorio_salud_http.dart';
+import 'funcionalidades/notas/datos/repositorio_de_notas_http.dart';
 import 'funcionalidades/ventas/datos/compartidor_del_telefono.dart';
 import 'funcionalidades/ventas/datos/repositorio_de_ventas_http.dart';
 import 'funcionalidades/ventas/presentacion/cola_de_comprobantes.dart';
@@ -28,6 +29,7 @@ void main() {
       clientes: RepositorioDeClientesHttp(Configuracion.urlApi, token: token),
       productos: RepositorioDeProductosHttp(Configuracion.urlApi, token: token),
       ventas: ventas,
+      notas: RepositorioDeNotasHttp(Configuracion.urlApi, token: token),
       comprobantes: ColaDeComprobantes(ventas, CompartidorDelTelefono()),
       verificacion: RepositorioDeVerificacionHttp(Configuracion.urlApi, token: token),
       configuracionDian: RepositorioDeConfiguracionDianHttp(Configuracion.urlApi, token: token),

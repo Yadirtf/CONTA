@@ -11,6 +11,8 @@ import 'funcionalidades/empresas/presentacion/pantalla_de_empresa.dart';
 import 'funcionalidades/empresas/presentacion/puerta_de_empresa.dart';
 import 'funcionalidades/miembros/dominio/miembros.dart';
 import 'funcionalidades/miembros/presentacion/pantalla_de_personas.dart';
+import 'funcionalidades/notas/dominio/notas.dart';
+import 'funcionalidades/notas/presentacion/pantalla_corregir_venta.dart';
 import 'funcionalidades/productos/dominio/productos.dart';
 import 'funcionalidades/productos/presentacion/pantalla_productos.dart';
 import 'funcionalidades/salud/dominio/estado_api.dart';
@@ -34,6 +36,7 @@ class ContaApp extends StatelessWidget {
     required this.clientes,
     required this.productos,
     required this.ventas,
+    required this.notas,
     required this.comprobantes,
     required this.verificacion,
     required this.configuracionDian,
@@ -46,6 +49,9 @@ class ContaApp extends StatelessWidget {
   final RepositorioDeClientes clientes;
   final RepositorioDeProductos productos;
   final RepositorioDeVentas ventas;
+
+  /// Notas crédito para corregir una venta aprobada (HU-06.03).
+  final RepositorioDeNotas notas;
 
   /// Cola para compartir facturas (HU-06.08): una para toda la app, así sigue aunque se cambie de pantalla.
   final ColaDeComprobantes comprobantes;
@@ -113,8 +119,15 @@ class ContaApp extends StatelessWidget {
               alVerMisVentas: (empresa.membresia?.puede(Permiso.vender) ?? false)
                   ? () => Navigator.of(contexto).push(
                       MaterialPageRoute<void>(
-                        builder: (_) =>
-                            PantallaMisVentas(repositorio: ventas, empresaId: empresa.id, cola: comprobantes),
+                        builder: (_) => PantallaMisVentas(
+                          repositorio: ventas,
+                          empresaId: empresa.id,
+                          cola: comprobantes,
+                          // Solo con el permiso que manda la API (dueño y contador); el cajero no corrige ventas.
+                          alCorregir: (empresa.membresia?.puede(Permiso.anularDocumentos) ?? false)
+                              ? (venta) => _corregirVenta(contexto, empresa.id, venta.id)
+                              : null,
+                        ),
                       ),
                     )
                   : null,
@@ -145,6 +158,13 @@ class ContaApp extends StatelessWidget {
           modoContador: empresa.membresia?.modo == Modo.contador,
         ),
       ),
+    ),
+  );
+
+  /// «Corregir venta» (HU-06.03): termina cuando la persona vuelve, para que «Mis ventas» se recargue.
+  Future<void> _corregirVenta(BuildContext contexto, String empresaId, String ventaId) => Navigator.of(contexto).push(
+    MaterialPageRoute<void>(
+      builder: (_) => PantallaCorregirVenta(repositorio: notas, empresaId: empresaId, ventaId: ventaId),
     ),
   );
 

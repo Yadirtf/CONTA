@@ -103,6 +103,9 @@ describe.skipIf(!hayBase || !hayDueno)('notas crédito y débito (e2e)', { timeo
 
   it('el dueño devuelve una gaseosa: 201 con NC1 y el total que calcula la API; repetir es 200; otro pedido, 409', async () => {
     const ventaId = await vender();
+    // La venta dice el orden de cada producto: es lo que la app manda para devolver.
+    const { body: venta } = await como('dueno').get(`/ventas/${ventaId}`).expect(200);
+    expect((venta as { lineas: unknown[] }).lineas).toEqual([{ orden: 1, descripcion: 'Gaseosa 400 ml', cantidad: '2', total: '5000.00' }]);
     const pedido = devolucion();
     const { body, headers } = await como('dueno').post(`/ventas/${ventaId}/notas`, pedido).expect(201);
     expect(headers['cache-control']).toBe('no-store');
