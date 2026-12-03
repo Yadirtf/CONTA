@@ -18,6 +18,7 @@ export 'articulos_recordados.dart';
 export 'cuaderno_sin_conexion.dart';
 export 'venta.dart';
 export 'venta_en_espera.dart';
+export 'trazabilidad_sin_conexion.dart';
 export 'venta_sin_conexion.dart';
 
 /// Contrato con la API de ventas. Todo se pide dentro de un negocio (X-Empresa).

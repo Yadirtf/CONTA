@@ -72,6 +72,11 @@ Se elige la **9, de la cola**. Toma la base de la 2, suma el catálogo guardado 
 4. **Idempotencia.** `sinConexion` **no entra en la huella**. Si la petición con señal llegó y solo se perdió la respuesta, el reenvío desde el cuaderno es el mismo pedido y la API devuelve la misma venta. En ese caso intenta enlazar el provisional, sin cambiar la venta.
 5. **Catálogo sin señal.** La búsqueda vacía que responde la API se recuerda cifrada por negocio, hasta 500 productos. Sin señal, se busca en ella. El precio solo se muestra: la API cobra el del catálogo.
 6. **Respuesta.** `GET /ventas/:id` y `POST /ventas` devuelven `provisional`, para enlazar el recibo con la factura.
+7. **Trazabilidad para el dueño** (pedida por Inge el 2026-12-03). `GET /ventas-sin-conexion`, solo con el permiso de ver informes (dueño y contador), devuelve:
+   - la serie de cada celular: cuántos recibos llegaron, el más alto y cuáles faltan (los primeros 50 y el total);
+   - los 100 recibos más recientes, cada uno con su factura, la hora que dijo el celular y la hora de llegada.
+
+   En la app es la pantalla «Ventas sin internet», en el inicio del negocio. Un recibo que falta es una venta que sigue en un celular sin señal o que se borró del teléfono.
 
 ## Descartes relevantes
 
@@ -91,7 +96,7 @@ Se elige la **9, de la cola**. Toma la base de la 2, suma el catálogo guardado 
 **Se gana:**
 
 - Se vende en modo avión con el mismo botón, sin huecos fiscales (el número se asigna en la API), sin duplicados (UUID y huella, probado con reenvíos a la vez) y sin rechazos por FAD09e.
-- El dueño tiene una serie provisional sin saltos por celular, que la API guarda: si se borra una venta del teléfono, el salto se ve.
+- El dueño tiene una serie provisional sin saltos por celular, que la API guarda: si se borra una venta del teléfono, el salto se ve en «Ventas sin internet».
 
 **Se pierde, como riesgo aceptado por Inge (pendiente de validación con un contador):**
 
@@ -103,6 +108,5 @@ Se elige la **9, de la cola**. Toma la base de la 2, suma el catálogo guardado 
 
 - Cuando exista el cambio de precio, la venta en espera debe respetar el precio cobrado.
 - Cuando exista el inventario (EP-11), descontará al llegar.
-- Un informe para el dueño con los saltos de la serie de cada celular.
 
 **Para revertir:** sin `sinConexion` la API se comporta como antes, y la tabla nueva solo se lee para mostrar el provisional. En la app, basta con no pasar el sincronizador a «Vender».

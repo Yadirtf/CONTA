@@ -20,3 +20,4 @@ export {
   ventaSinConexion,
   type VentaSinConexion,
 } from './venta-sin-conexion.js';
+export { MAXIMO_DE_FALTANTES_A_MOSTRAR, resumenDeLaSerie, type ResumenDeLaSerie } from './serie-provisional.js';

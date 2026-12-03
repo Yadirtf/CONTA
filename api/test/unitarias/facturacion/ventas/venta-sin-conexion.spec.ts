@@ -1,6 +1,8 @@
 import { ErrorDominio } from '../../../../src/compartido/dominio/index.js';
 import {
+  MAXIMO_DE_FALTANTES_A_MOSTRAR,
   numeroProvisional,
+  resumenDeLaSerie,
   revisarHoraDeclarada,
   ventaSinConexion,
 } from '../../../../src/modulos/facturacion/dominio/index.js';
@@ -56,5 +58,26 @@ describe('venta sin conexión (HU-06.05)', () => {
   it('arma el número provisional con cuatro cifras como mínimo', () => {
     expect(numeroProvisional({ dispositivo: 'A1B2C3D4', secuencia: 7 })).toBe('P-A1B2C3D4-0007');
     expect(numeroProvisional({ dispositivo: 'A1B2C3D4', secuencia: 123456 })).toBe('P-A1B2C3D4-123456');
+  });
+});
+
+describe('serie provisional de un celular (HU-06.05, trazabilidad)', () => {
+  it('sin saltos no falta nada', () => {
+    expect(resumenDeLaSerie([1, 2, 3])).toEqual({ recibidas: 3, ultima: 3, faltan: [], totalQueFalta: 0 });
+  });
+
+  it('muestra los números que no han llegado, en orden', () => {
+    expect(resumenDeLaSerie([7, 1, 2, 4])).toEqual({ recibidas: 4, ultima: 7, faltan: [3, 5, 6], totalQueFalta: 3 });
+  });
+
+  it('muestra como mucho 50 faltantes pero cuenta todos', () => {
+    const resumen = resumenDeLaSerie([1000]);
+    expect(resumen.faltan).toHaveLength(MAXIMO_DE_FALTANTES_A_MOSTRAR);
+    expect(resumen.faltan[0]).toBe(1);
+    expect(resumen.totalQueFalta).toBe(999);
+  });
+
+  it('un celular sin ventas recibidas no tiene serie', () => {
+    expect(resumenDeLaSerie([])).toEqual({ recibidas: 0, ultima: 0, faltan: [], totalQueFalta: 0 });
   });
 });

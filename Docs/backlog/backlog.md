@@ -257,8 +257,9 @@ Como cajero, quiero vender sin señal, para no perder clientes.
   - Se envían en orden, con el mismo id: la API devuelve la misma venta si llega dos veces. Un rechazo deja la venta marcada con «Reintentar»; nunca se borra.
   - La API guarda el provisional y la hora que dijo el celular (solo informativa) en `conta.ventas_sin_conexion`.
   - Los productos se recuerdan cifrados para buscar sin señal.
+  - Trazabilidad (pedida por Inge): el dueño y el contador ven en «Ventas sin internet» la serie de cada celular, los recibos que faltan y cada recibo `P-` con su factura y sus dos horas (`GET /ventas-sin-conexion`).
   - Pendiente: que un contador valide facturar al reconectar; la factura de contingencia de la DIAN queda para otra historia.
-- Módulos: `api/src/modulos/facturacion/` (dominio `ventas/venta-sin-conexion.ts`), `api/migraciones/0015_ventas_sin_conexion.sql` y `app/lib/funcionalidades/ventas/` (cuaderno y sincronizador).
+- Módulos: `api/src/modulos/facturacion/` (dominio `ventas/venta-sin-conexion.ts`), `api/migraciones/0015_ventas_sin_conexion.sql` y `app/lib/funcionalidades/ventas/` (cuaderno, sincronizador y pantalla «Ventas sin internet»).
 
 **HU-06.06 Adaptador del proveedor de respaldo** (S, M)
 Como administrador, quiero poder cambiar al proveedor externo por configuración, para tener salida si la conexión directa falla.

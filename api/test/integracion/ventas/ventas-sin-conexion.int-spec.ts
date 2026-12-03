@@ -1,5 +1,6 @@
 import { ErrorDominio } from '../../../src/compartido/dominio/index.js';
 import { BaseDeDatos } from '../../../src/compartido/infraestructura/persistencia/base-de-datos.js';
+import { ConsultarTrazabilidadSinConexion } from '../../../src/modulos/facturacion/aplicacion/consultas/consultar-trazabilidad-sin-conexion.js';
 import { pedidoDeVenta, ventaSinConexion } from '../../../src/modulos/facturacion/dominio/index.js';
 import { borrarEmpresaDePrueba, comoEmpresa, conexionDelDueno, enTransaccionDeshecha, errorDe, hayBase, hayDueno, nuevoId } from '../aislamiento/base-de-pruebas.js';
 import { escenario, type Escenario, pedido } from './apoyo.js';
@@ -123,5 +124,21 @@ describe.skipIf(!hayBase || !hayDueno)('ventas sin conexión (integración)', { 
       );
       expect(recibida?.message).toMatch(/permission denied/);
     });
+  });
+
+  it('la trazabilidad enlaza cada recibo con su factura y muestra los saltos, sin ver otra empresa', async () => {
+    const e = await nuevo();
+    const otra = await nuevo();
+    for (const secuencia of [1, 2, 4]) await e.registrar.ejecutar(e.miembro, desdeLaCola(e, secuencia, 30));
+    await otra.registrar.ejecutar(otra.miembro, desdeLaCola(otra, 3));
+    const trazabilidad = new ConsultarTrazabilidadSinConexion(e.uow);
+    const { celulares, ventas } = await trazabilidad.ejecutar({ ...e.miembro, rol: 'dueno' });
+    expect(celulares).toEqual([expect.objectContaining({ dispositivo: DISPOSITIVO, recibidas: 3, ultima: 4, faltan: [3], totalQueFalta: 1 })]);
+    expect(ventas.map((v) => [v.provisional, v.numero])).toEqual([
+      [`P-${DISPOSITIVO}-0004`, 'SETP990000002'],
+      [`P-${DISPOSITIVO}-0002`, 'SETP990000001'],
+      [`P-${DISPOSITIVO}-0001`, 'SETP990000000'],
+    ]);
+    for (const v of ventas) expect(v.recibidaEn.getTime()).toBeGreaterThan(v.vendidaEn.getTime());
   });
 });

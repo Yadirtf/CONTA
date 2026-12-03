@@ -20,6 +20,7 @@ class PantallaDeEmpresa extends StatefulWidget {
     this.alVerProductos,
     this.alVender,
     this.alVerMisVentas,
+    this.alVerVentasSinInternet,
     this.alConfigurarFacturacion,
   });
 
@@ -45,6 +46,9 @@ class PantallaDeEmpresa extends StatefulWidget {
 
   /// Las últimas facturas para compartirlas (HU-06.08). Solo llega si la membresía puede vender.
   final VoidCallback? alVerMisVentas;
+
+  /// La trazabilidad de las ventas hechas sin internet (HU-06.05). Solo llega a quien puede ver informes.
+  final VoidCallback? alVerVentasSinInternet;
 
   /// La configuración DIAN del negocio (HU-07.04). Solo llega al dueño.
   final VoidCallback? alConfigurarFacturacion;
@@ -124,6 +128,18 @@ class _PantallaDeEmpresaState extends State<PantallaDeEmpresa> {
                       onPressed: widget.alVerMisVentas,
                       icon: const Icon(Icons.receipt_long_outlined),
                       label: const Text('Mis ventas'),
+                    ),
+                  ),
+                  const SizedBox(height: EspacioConta.s4),
+                ],
+                if (widget.alVerVentasSinInternet != null) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    height: AlturaConta.botonPrincipal,
+                    child: OutlinedButton.icon(
+                      onPressed: widget.alVerVentasSinInternet,
+                      icon: const Icon(Icons.cloud_off_outlined),
+                      label: const Text('Ventas sin internet'),
                     ),
                   ),
                   const SizedBox(height: EspacioConta.s4),

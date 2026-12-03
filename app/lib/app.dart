@@ -21,6 +21,7 @@ import 'funcionalidades/ventas/dominio/ventas.dart';
 import 'funcionalidades/ventas/presentacion/cola_de_comprobantes.dart';
 import 'funcionalidades/ventas/presentacion/pantalla_mis_ventas.dart';
 import 'funcionalidades/ventas/presentacion/pantalla_vender.dart';
+import 'funcionalidades/ventas/presentacion/pantalla_ventas_sin_internet.dart';
 import 'funcionalidades/ventas/presentacion/sincronizador_de_ventas.dart';
 import 'funcionalidades/verificacion/dominio/verificacion.dart';
 import 'funcionalidades/verificacion/presentacion/puerta_de_verificacion.dart';
@@ -41,6 +42,7 @@ class ContaApp extends StatelessWidget {
     required this.comprobantes,
     this.sinConexion,
     this.articulosRecordados,
+    this.trazabilidad,
     required this.verificacion,
     required this.configuracionDian,
     required this.repositorioSalud,
@@ -62,6 +64,9 @@ class ContaApp extends StatelessWidget {
   /// HU-06.05: vender sin señal. Sin ellos (pruebas, web sin almacén), sin señal no se vende.
   final SincronizadorDeVentas? sinConexion;
   final RecuerdoDeArticulos? articulosRecordados;
+
+  /// HU-06.05: la trazabilidad de las ventas sin internet para el dueño y el contador.
+  final RepositorioDeTrazabilidadSinConexion? trazabilidad;
   final RepositorioDeVerificacion verificacion;
   final RepositorioDeConfiguracionDian configuracionDian;
   final RepositorioSalud repositorioSalud;
@@ -139,6 +144,14 @@ class ContaApp extends StatelessWidget {
                       ),
                     )
                   : null,
+              alVerVentasSinInternet: switch (trazabilidad) {
+                final t? when empresa.membresia?.puede(Permiso.verInformes) ?? false => () => Navigator.of(contexto).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => PantallaVentasSinInternet(repositorio: t, empresaId: empresa.id),
+                  ),
+                ),
+                _ => null,
+              },
               alConfigurarFacturacion: (empresa.membresia?.puede(Permiso.configurarFacturacion) ?? false)
                   ? () => _configurarFacturacion(contexto, empresa)
                   : null,

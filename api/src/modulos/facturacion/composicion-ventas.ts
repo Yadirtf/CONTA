@@ -10,6 +10,7 @@ import { GenerarXmlFactura } from './aplicacion/comandos/generar-xml-factura.js'
 import { RegistrarVenta } from './aplicacion/comandos/registrar-venta.js';
 import { SolicitarEnvioDian } from './aplicacion/comandos/solicitar-envio-dian.js';
 import { ConsultarVenta } from './aplicacion/consultas/consultar-venta.js';
+import { ConsultarTrazabilidadSinConexion } from './aplicacion/consultas/consultar-trazabilidad-sin-conexion.js';
 import { CATALOGO_DE_VENTA, type CatalogoDeVenta } from './aplicacion/puertos/catalogo-de-venta.js';
 import { FUENTE_DE_EMISIONES_PENDIENTES, type FuenteDeEmisionesPendientes } from './aplicacion/puertos/cola-de-emisiones.js';
 import { DESPERTADOR, type Despertador } from './aplicacion/puertos/cola-de-trabajos.js';
@@ -99,4 +100,9 @@ export const PROVEEDORES_DE_VENTAS: Provider[] = [
     inject: [FUENTE_DE_EMISIONES_PENDIENTES, EmitirVenta, RELOJ],
   },
   { provide: ConsultarVenta, useFactory: (uow: DeVentas) => new ConsultarVenta(uow), inject: [UNIDAD_DE_TRABAJO_DE_VENTAS] },
+  {
+    provide: ConsultarTrazabilidadSinConexion,
+    useFactory: (uow: DeVentas) => new ConsultarTrazabilidadSinConexion(uow),
+    inject: [UNIDAD_DE_TRABAJO_DE_VENTAS],
+  },
 ];

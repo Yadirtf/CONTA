@@ -14,6 +14,7 @@ import 'funcionalidades/notas/datos/repositorio_de_notas_http.dart';
 import 'funcionalidades/ventas/datos/almacenes_sin_conexion_seguros.dart';
 import 'funcionalidades/ventas/datos/compartidor_del_telefono.dart';
 import 'funcionalidades/ventas/datos/repositorio_de_ventas_http.dart';
+import 'funcionalidades/ventas/datos/trazabilidad_sin_conexion_http.dart';
 import 'funcionalidades/ventas/presentacion/cola_de_comprobantes.dart';
 import 'funcionalidades/ventas/presentacion/sincronizador_de_ventas.dart';
 import 'funcionalidades/verificacion/datos/repositorio_de_verificacion_http.dart';
@@ -44,6 +45,7 @@ void main() {
       comprobantes: ColaDeComprobantes(ventas, CompartidorDelTelefono()),
       sinConexion: sinConexion,
       articulosRecordados: RecuerdoDeArticulosSeguro(),
+      trazabilidad: TrazabilidadSinConexionHttp(Configuracion.urlApi, token: token),
       verificacion: RepositorioDeVerificacionHttp(Configuracion.urlApi, token: token),
       configuracionDian: RepositorioDeConfiguracionDianHttp(Configuracion.urlApi, token: token),
       repositorioSalud: RepositorioSaludHttp(Configuracion.urlApi),

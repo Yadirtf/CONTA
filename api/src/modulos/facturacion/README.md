@@ -179,10 +179,13 @@ Decisión en [ADR-0020](../../../../Docs/decisiones/0020-vender-sin-internet-con
 | Capa | Archivo | Responsabilidad |
 | --- | --- | --- |
 | `dominio/ventas/` | `venta-sin-conexion.ts` | Forma del dispositivo, la secuencia y la hora declarada; límites de esa hora (5 minutos al futuro, 30 días atrás) y el número provisional. Puros. |
+| `dominio/ventas/` | `serie-provisional.ts` | Resumen de la serie de un celular: recibidas, la más alta y los recibos que faltan (hasta 50). Puro. |
+| `aplicacion/consultas/` | `consultar-trazabilidad-sin-conexion.ts` | Trazabilidad para el dueño y el contador (`VerInformes`): la serie de cada celular y los 100 recibos más recientes con su factura. |
 | `aplicacion/comandos/` | `registrar-venta.ts` | Revisa la hora declarada antes de gastar número y enlaza el provisional en la misma transacción que la venta. Un reenvío de una venta que ya llegó con señal es la misma venta. |
 | `aplicacion/puertos/` | `ventas-sin-conexion.ts` | Puerto del registro de provisionales. |
 | `infraestructura/persistencia/ventas/` | `ventas-sin-conexion-postgres.ts`, `tabla-ventas-sin-conexion.ts` | Tabla con RLS, solo inserción. |
 | `presentacion/http/ventas/` | `lectura-de-venta.ts`, `respuesta-venta.ts` | Lee `sinConexion` sin campos de más y devuelve `provisional`. |
+| `presentacion/http/ventas/` | `ventas-sin-conexion.controller.ts`, `respuesta-trazabilidad-sin-conexion.ts` | `GET /ventas-sin-conexion` con `@Requiere(Permiso.VerInformes)` y `no-store`. |
 | `migraciones/0015_ventas_sin_conexion.sql` | | `conta.ventas_sin_conexion`: un provisional por venta y por celular, la hora válida y solo para una venta que se emite ahora. |
 
 ## Reglas del anexo que se aplican
@@ -231,7 +234,7 @@ El XML se escribe sin indentación ni espacios y con el orden del esquema, siemp
 - Envío en producción (`SendBillAsync`): con la habilitación (EP-07). Hoy el envío va al set de pruebas.
 - Pantalla de alertas en la consola: con el inicio de sesión de la consola (ADR-0013). Alerta al dueño en la app: incremento siguiente (ADR-0019).
 - Alertas de rango por agotarse: HU-06.07.
-- Factura de contingencia del facturador (numeración propia, transmisión tipo 03 en 30 días) e informe de saltos de la serie provisional: historia aparte (ADR-0020).
+- Factura de contingencia del facturador (numeración propia, transmisión tipo 03 en 30 días): historia aparte (ADR-0020).
 - Certificado por empresa (hoy sigue en `DIAN_HAB_P12_*`) y cifrado de sobre: HU-07.02.
 - Pasos de habilitación y diagnóstico con la DIAN: HU-07.01 y HU-07.03.
 - INC, ICA, descuentos, cargos, retenciones y otras monedas: EP-06. Notas sobre el tiquete POS (nota de ajuste del documento equivalente): historia aparte.

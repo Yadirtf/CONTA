@@ -107,6 +107,15 @@ export class VentasEnMemoria implements UnidadDeTrabajo<RepositoriosDeVenta> {
           return Promise.resolve(true);
         },
         provisionalDe: (ventaId) => Promise.resolve(this.provisionales.get(ventaId) ?? null),
+        series: () => {
+          const porCelular = new Map<string, number[]>();
+          for (const p of this.provisionales.values()) {
+            const [, dispositivo = '', secuencia = '0'] = p.split('-');
+            porCelular.set(dispositivo, [...(porCelular.get(dispositivo) ?? []), Number(secuencia)]);
+          }
+          return Promise.resolve([...porCelular].map(([dispositivo, secuencias]) => ({ dispositivo, secuencias, ultimaLlegada: new Date(0) })));
+        },
+        recientes: () => Promise.resolve([]),
       },
       numeracion: {
         emisor: () => Promise.resolve(this.emisor),

@@ -24,6 +24,7 @@ import { TrabajosInternosController } from './presentacion/http/trabajos-interno
 import { ComprobanteController } from './presentacion/http/ventas/comprobante.controller.js';
 import { ConfiguracionDianController } from './presentacion/http/configuracion/configuracion-dian.controller.js';
 import { VentasController } from './presentacion/http/ventas/ventas.controller.js';
+import { VentasSinConexionController } from './presentacion/http/ventas/ventas-sin-conexion.controller.js';
 import { NotasController } from './presentacion/http/notas/notas.controller.js';
 
 // Composición: los puertos del generador y del firmador apuntan a la conexión directa con la DIAN
@@ -38,6 +39,7 @@ import { NotasController } from './presentacion/http/notas/notas.controller.js';
     TrabajosInternosController,
     AlertasInternasController,
     VentasController,
+    VentasSinConexionController,
     NotasController,
     ComprobanteController,
     ConfiguracionDianController,

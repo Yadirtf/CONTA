@@ -809,6 +809,31 @@ paths:
       summary: Una venta con su estado ante la DIAN, en palabras del modo simple.
       tags:
         - ventas
+  /ventas-sin-conexion:
+    get:
+      operationId: VentasSinConexionController_obtener
+      parameters:
+        - name: X-Empresa
+          in: header
+          description: Id de la empresa en la que se trabaja.
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrazabilidadSinConexionRespuesta"
+        "403":
+          description: "El rol no tiene el permiso (permiso.denegado: «No tienes permiso»)."
+      security:
+        - bearer: []
+      summary: Cada recibo provisional con su factura y sus horas, y los saltos de la
+        serie de cada celular.
+      tags:
+        - ventas
   /ventas/{ventaId}/notas:
     post:
       operationId: NotasController_crear
@@ -2059,6 +2084,90 @@ components:
         - mensaje
         - motivos
         - provisional
+    SerieDeCelularRespuesta:
+      type: object
+      properties:
+        dispositivo:
+          type: string
+          example: A1B2C3D4
+          description: El celular, como aparece en el recibo P-A1B2C3D4-0007.
+        recibidas:
+          type: number
+          example: 12
+          description: Recibos de este celular que ya llegaron con su factura.
+        ultima:
+          type: number
+          example: 14
+          description: El número de recibo más alto que llegó.
+        faltan:
+          example:
+            - 5
+            - 7
+          description: "Los primeros recibos que faltan (hasta 50): siguen en el celular o
+            se borraron."
+          type: array
+          items:
+            type: number
+        totalQueFalta:
+          type: number
+          example: 2
+          description: Cuántos recibos faltan en total.
+        ultimaLlegada:
+          type: string
+          example: 2026-12-03T15:00:00.000Z
+      required:
+        - dispositivo
+        - recibidas
+        - ultima
+        - faltan
+        - totalQueFalta
+        - ultimaLlegada
+    VentaSinConexionRespuesta:
+      type: object
+      properties:
+        ventaId:
+          type: string
+          format: uuid
+        provisional:
+          type: string
+          example: P-A1B2C3D4-0007
+        numero:
+          type: string
+          example: SETP990000123
+          description: El número de la factura (o del tiquete POS).
+        total:
+          type: string
+          example: "7500.00"
+        vendidaEn:
+          type: string
+          example: 2026-12-03T10:04:05.000Z
+          description: Cuándo se cobró, según la hora del celular.
+        recibidaEn:
+          type: string
+          example: 2026-12-03T15:00:00.000Z
+          description: Cuándo llegó a la API y se emitió la factura.
+      required:
+        - ventaId
+        - provisional
+        - numero
+        - total
+        - vendidaEn
+        - recibidaEn
+    TrazabilidadSinConexionRespuesta:
+      type: object
+      properties:
+        celulares:
+          type: array
+          items:
+            $ref: "#/components/schemas/SerieDeCelularRespuesta"
+        ventas:
+          description: Las 100 más recientes, la que llegó más tarde primero.
+          type: array
+          items:
+            $ref: "#/components/schemas/VentaSinConexionRespuesta"
+      required:
+        - celulares
+        - ventas
     LineaDeNotaPedida:
       type: object
       properties:

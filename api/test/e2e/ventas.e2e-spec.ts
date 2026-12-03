@@ -228,6 +228,21 @@ describe.skipIf(!hayBase || !hayDueno)('ventas (e2e)', { timeout: 30_000 }, () =
     expect(body).toMatchObject({ codigo: 'venta.hora-del-celular' });
   });
 
+  it('HU-06.05: la trazabilidad sin internet es solo del dueño y del contador, y de su negocio', async () => {
+    const sinConexion = { dispositivo: 'C0FFEE03', secuencia: 2, vendidaEn: new Date().toISOString() };
+    const vendida = (await como('cajero').post('/ventas', venta(producto.propio, { sinConexion })).expect(201)).body as Venta;
+    const { body, headers } = await como('dueno').get('/ventas-sin-conexion').expect(200);
+    expect(headers['cache-control']).toBe('no-store');
+    const traza = body as { celulares: { dispositivo: string; faltan: number[] }[]; ventas: { provisional: string; numero: string }[] };
+    expect(traza.celulares.find((c) => c.dispositivo === 'C0FFEE03')).toMatchObject({ faltan: [1] });
+    expect(traza.ventas).toContainEqual(expect.objectContaining({ provisional: 'P-C0FFEE03-0002', numero: vendida.numero }));
+    const { body: negado } = await como('cajero').get('/ventas-sin-conexion').expect(403);
+    expect(negado).toMatchObject({ codigo: 'permiso.denegado' });
+    const ajena = (await como('ajeno', empresa.ajena).get('/ventas-sin-conexion').expect(200)).body as typeof traza;
+    expect(ajena).toEqual({ celulares: [], ventas: [] });
+    await como('ajeno', empresa.propia).get('/ventas-sin-conexion').expect(404);
+  });
+
   it('sin sesión no se vende', async () => {
     await api().post('/ventas').set('X-Empresa', empresa.propia).send(venta()).expect(401);
   });

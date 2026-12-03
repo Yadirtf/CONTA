@@ -1,6 +1,7 @@
 import { IdEmpresa, IdUsuario } from '../../../../src/compartido/dominio/index.js';
 import type { ContextoDeMiembro } from '../../../../src/compartido/aplicacion/index.js';
 import { RegistrarVenta } from '../../../../src/modulos/facturacion/aplicacion/comandos/registrar-venta.js';
+import { ConsultarTrazabilidadSinConexion } from '../../../../src/modulos/facturacion/aplicacion/consultas/consultar-trazabilidad-sin-conexion.js';
 import { ConsultarVenta } from '../../../../src/modulos/facturacion/aplicacion/consultas/consultar-venta.js';
 import { pedidoDeVenta, ventaSinConexion } from '../../../../src/modulos/facturacion/dominio/index.js';
 import { configuracionDePrueba as configuracionDian } from '../datos-de-prueba.js';
@@ -103,5 +104,15 @@ describe('RegistrarVenta sin conexión (HU-06.05)', () => {
     const p = pedido(null);
     await registrar.ejecutar(cajero, p);
     expect((await consultar.ejecutar(cajero, p.id)).provisional).toBeNull();
+  });
+
+  it('la trazabilidad muestra la serie de cada celular con sus saltos, solo para dueño y contador', async () => {
+    const { ventas, registrar } = montar();
+    await registrar.ejecutar(cajero, pedido(1));
+    await registrar.ejecutar(cajero, pedido(3));
+    const trazabilidad = new ConsultarTrazabilidadSinConexion(ventas);
+    const { celulares } = await trazabilidad.ejecutar({ ...cajero, rol: 'dueno' });
+    expect(celulares).toEqual([expect.objectContaining({ dispositivo: 'A1B2C3D4', recibidas: 2, ultima: 3, faltan: [2] })]);
+    expect(await codigoDeAsync(trazabilidad.ejecutar(cajero))).toBe('permiso.denegado');
   });
 });
