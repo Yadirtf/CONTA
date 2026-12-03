@@ -3,6 +3,7 @@ import { comoEmpresa, nuevoId } from './base-de-pruebas.js';
 import { FABRICAS_DE_ALERTAS } from './fabricas-de-alertas.js';
 import { FABRICAS_DE_CORREOS } from './fabricas-de-correos.js';
 import { FABRICAS_DE_NOTAS } from './fabricas-de-notas.js';
+import { FABRICAS_DE_VENTAS_SIN_CONEXION } from './fabricas-de-ventas-sin-conexion.js';
 
 /**
  * Registro de tablas de negocio para la prueba de aislamiento (HU-01.05).
@@ -313,6 +314,7 @@ export const FABRICAS: Readonly<Record<string, FabricaDeFilas>> = {
   ...FABRICAS_DE_CORREOS,
   ...FABRICAS_DE_NOTAS,
   ...FABRICAS_DE_ALERTAS,
+  ...FABRICAS_DE_VENTAS_SIN_CONEXION,
 };
 
 /** Para tablas hijas: crea la empresa (si es nueva) y deja la transacción como esa empresa. */

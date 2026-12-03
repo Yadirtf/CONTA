@@ -27,6 +27,7 @@ import { ColaDeEmisionesPostgres } from './infraestructura/persistencia/ventas/c
 import { EmisionesPendientesPostgres } from './infraestructura/persistencia/ventas/emisiones-pendientes-postgres.js';
 import { NumeracionPostgres } from './infraestructura/persistencia/ventas/numeracion-postgres.js';
 import { RepositorioDeVentasPostgres } from './infraestructura/persistencia/ventas/repositorio-de-ventas-postgres.js';
+import { VentasSinConexionPostgres } from './infraestructura/persistencia/ventas/ventas-sin-conexion-postgres.js';
 
 // Composición de las ventas (HU-06.01): une los puertos con sus adaptadores. El catálogo entra por su API pública;
 // la configuración DIAN la carga el dueño (HU-07.04, composicion-configuracion-dian.ts).
@@ -44,6 +45,7 @@ export const PROVEEDORES_DE_VENTAS: Provider[] = [
         emisiones: new ColaDeEmisionesPostgres(ejecutor),
         correos: new RepositorioDeCorreosPostgres(ejecutor),
         preferencias: new PreferenciasPostgres(ejecutor),
+        sinConexion: new VentasSinConexionPostgres(ejecutor),
       })),
     inject: [BaseDeDatos, CUSTODIA_DE_SECRETOS],
   },

@@ -199,6 +199,35 @@ describe.skipIf(!hayBase || !hayDueno)('ventas (e2e)', { timeout: 30_000 }, () =
     }
   });
 
+  it('HU-06.05: la venta hecha sin internet llega con su número provisional y sale con número y hora de ahora', async () => {
+    const vendidaEn = new Date(Date.now() - 3_600_000).toISOString();
+    const sinConexion = { dispositivo: 'C0FFEE01', secuencia: 1, vendidaEn };
+    const { body } = await como('cajero').post('/ventas', venta(producto.propio, { sinConexion })).expect(201);
+    expect(body).toMatchObject({ provisional: 'P-C0FFEE01-0001', estado: 'pendiente' });
+    expect(Math.abs(Date.parse((body as Venta & { emitidaEn: string }).emitidaEn) - Date.now())).toBeLessThan(300_000);
+    const otra = await como('cajero').post('/ventas', venta(producto.propio, { sinConexion })).expect(409);
+    expect(otra.body).toMatchObject({ codigo: 'venta.provisional-en-uso' });
+    const conSenal = (await como('cajero').post('/ventas', venta()).expect(201)).body as Venta & { provisional: unknown };
+    expect(conSenal.provisional).toBeNull();
+  });
+
+  it('HU-06.05: rechaza un número provisional mal formado, con campos de más o con hora del futuro', async () => {
+    const bien = { dispositivo: 'C0FFEE02', secuencia: 1, vendidaEn: new Date().toISOString() };
+    for (const sinConexion of [
+      { ...bien, dispositivo: 'c0ffee02' },
+      { ...bien, secuencia: '1' },
+      { ...bien, vendidaEn: 'ayer' },
+      { ...bien, emitidaEn: '2020-01-01T00:00:00Z' },
+      'P-C0FFEE02-0001',
+    ]) {
+      const { body } = await como('cajero').post('/ventas', venta(producto.propio, { sinConexion })).expect(400);
+      expect((body as { codigo: string }).codigo).toMatch(/peticion.campo-invalido|venta.sin-conexion-invalida/);
+    }
+    const futura = { ...bien, vendidaEn: new Date(Date.now() + 3_600_000).toISOString() };
+    const { body } = await como('cajero').post('/ventas', venta(producto.propio, { sinConexion: futura })).expect(422);
+    expect(body).toMatchObject({ codigo: 'venta.hora-del-celular' });
+  });
+
   it('sin sesión no se vende', async () => {
     await api().post('/ventas').set('X-Empresa', empresa.propia).send(venta()).expect(401);
   });

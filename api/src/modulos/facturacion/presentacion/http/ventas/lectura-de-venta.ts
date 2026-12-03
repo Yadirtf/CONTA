@@ -1,9 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
-import { MAXIMO_DE_LINEAS, pedidoDeVenta, type PedidoDeVenta } from '../../../dominio/index.js';
+import { MAXIMO_DE_LINEAS, pedidoDeVenta, type PedidoDeVenta, ventaSinConexion, type VentaSinConexion } from '../../../dominio/index.js';
 
 // Solo la forma de la petición; las reglas las aplica el dominio. Un campo que no se espera (un precio, un IVA, un
 // total) se rechaza: la venta nunca toma montos de la app (hallazgo B del contrapunto).
-const CAMPOS_DE_LA_VENTA = new Set(['id', 'lineas', 'compradorId', 'medioDePago', 'documento']);
+const CAMPOS_DE_LA_VENTA = new Set(['id', 'lineas', 'compradorId', 'medioDePago', 'documento', 'sinConexion']);
+const CAMPOS_SIN_CONEXION = new Set(['dispositivo', 'secuencia', 'vendidaEn']);
 const CAMPOS_DE_LA_LINEA = new Set(['productoId', 'cantidad']);
 const LARGO_MAXIMO_CORTO = 40;
 
@@ -22,7 +23,7 @@ const textoCorto = (valor: unknown): valor is string => typeof valor === 'string
 /** Lee el cuerpo de POST /ventas. La cantidad llega como texto: un number ya habría perdido precisión. */
 export function pedidoDe(cuerpo: unknown): PedidoDeVenta {
   const campos = objetoCon(cuerpo, CAMPOS_DE_LA_VENTA, 'cuerpo');
-  const { id, lineas, compradorId, medioDePago, documento } = campos;
+  const { id, lineas, compradorId, medioDePago, documento, sinConexion } = campos;
   if (!textoCorto(id)) throw campoInvalido('id');
   if (!Array.isArray(lineas) || lineas.length > MAXIMO_DE_LINEAS) throw campoInvalido('lineas');
   if (compradorId !== undefined && compradorId !== null && !textoCorto(compradorId)) throw campoInvalido('compradorId');
@@ -39,5 +40,13 @@ export function pedidoDe(cuerpo: unknown): PedidoDeVenta {
     compradorId: compradorId ?? null,
     medioDePago,
     documento,
+    sinConexion: sinConexionDe(sinConexion),
   });
+}
+
+/** HU-06.05: lo que dice el celular de una venta hecha sin internet. Si no viene, es una venta con señal. */
+function sinConexionDe(valor: unknown): VentaSinConexion | null {
+  if (valor === undefined || valor === null) return null;
+  const campos = objetoCon(valor, CAMPOS_SIN_CONEXION, 'sinConexion');
+  return ventaSinConexion({ dispositivo: campos['dispositivo'], secuencia: campos['secuencia'], vendidaEn: campos['vendidaEn'] });
 }

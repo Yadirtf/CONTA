@@ -8,6 +8,7 @@ import {
   UN_DIA_EN_MS,
   NumeroDeFactura,
   type PedidoDeVenta,
+  revisarHoraDeclarada,
   Venta,
 } from '../../dominio/index.js';
 import type { CatalogoDeVenta } from '../puertos/catalogo-de-venta.js';
@@ -20,6 +21,7 @@ import {
   facturacionNoHabilitada,
   limiteDeVentasPorPersona,
   limiteDiarioDeVentas,
+  provisionalEnUso,
   sinResolucionVigente,
   ventaConOtroPedido,
 } from '../ventas/errores-de-venta.js';
@@ -42,6 +44,9 @@ export interface VentaRegistrada {
  * 2. Antes de gastar un número se comprueba que la empresa puede facturar y se lee el catálogo.
  * 3. En una transacción corta se elige el documento (HU-06.02: tiquete POS si se puede, si no factura), se reserva
  *    el consecutivo de su resolución y se guardan la venta y su emisión pendiente: todo o nada.
+ *    HU-06.05: una venta hecha sin internet llega igual, con su número provisional y la hora que dice el celular. El
+ *    número fiscal y la hora de emisión son los de ahora (la DIAN exige emisión = firma); lo del celular se guarda
+ *    aparte para enlazar el recibo provisional con la factura.
  * 4. Después, fuera de esa transacción, se firma y encola. Si falla, el reparador lo termina (el número ya es de la
  *    venta y el CUFE no cambia, así que no quedan huecos ni duplicados).
  */
@@ -59,7 +64,8 @@ export class RegistrarVenta {
     exigirPermiso(contexto.rol, Permiso.Vender);
     const huella = await huellaDelPedido(pedido);
     const previa = await this.ventaPrevia(contexto, pedido.id, huella);
-    if (previa) return previa;
+    if (previa) return this.conProvisional(contexto, pedido, previa);
+    if (pedido.sinConexion) revisarHoraDeclarada(pedido.sinConexion, this.reloj.ahora());
 
     const { nitDelFacturador } = await this.configuracionDian.para(contexto, 'factura').catch(() => {
       throw facturacionNoHabilitada();
@@ -72,7 +78,7 @@ export class RegistrarVenta {
     const base = Dinero.total(lineas.map((l) => l.desglose.base));
 
     try {
-      await this.unidadDeTrabajo.ejecutar(contexto, async ({ ventas, numeracion, emisiones, preferencias }) => {
+      await this.unidadDeTrabajo.ejecutar(contexto, async ({ ventas, numeracion, emisiones, preferencias, sinConexion }) => {
         const emisor = await numeracion.emisor();
         if (!emisor || emisor.identificacion.numero !== nitDelFacturador) throw facturacionNoHabilitada();
         const resolucionPos = posHabilitado ? await numeracion.resolucionVigente(fecha, 'pos') : null;
@@ -107,6 +113,7 @@ export class RegistrarVenta {
           creadaPor: contexto.usuarioId.valor,
         });
         if (!(await ventas.guardar(venta, vigente.id))) throw new ChoqueDeVenta();
+        if (pedido.sinConexion && !(await sinConexion.registrar(venta.id, pedido.sinConexion))) throw provisionalEnUso();
         await emisiones.encolar(venta.id, new Date(ahora.getTime() + ESPERA_DEL_REPARADOR_MS));
       });
     } catch (error) {
@@ -135,6 +142,27 @@ export class RegistrarVenta {
       (pos) => pos.nitDelFacturador === nit,
       () => false,
     );
+  }
+
+  /**
+   * HU-06.05: la venta con señal llegó pero su respuesta se perdió, y el celular la reenvía desde su cola con un número
+   * provisional. Es la misma venta; se intenta enlazar el provisional para que la serie del celular no muestre un
+   * salto. Si no se puede (ya tenía uno, ese número es de otra venta o la venta es vieja), la venta no cambia.
+   */
+  private async conProvisional(
+    contexto: ContextoDeMiembro,
+    pedido: PedidoDeVenta,
+    previa: VentaRegistrada,
+  ): Promise<VentaRegistrada> {
+    const declarada = pedido.sinConexion;
+    if (declarada) {
+      await this.unidadDeTrabajo
+        .ejecutar(contexto, async ({ sinConexion }) => {
+          if ((await sinConexion.provisionalDe(previa.ventaId)) === null) await sinConexion.registrar(previa.ventaId, declarada);
+        })
+        .catch(() => undefined);
+    }
+    return previa;
   }
 
   private async ventaPrevia(contexto: ContextoDeMiembro, id: string, huella: string): Promise<VentaRegistrada | null> {

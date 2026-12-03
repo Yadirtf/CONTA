@@ -64,9 +64,17 @@ export class RespuestaVenta {
 
   @ApiProperty({ type: [String], description: 'Por qué la DIAN la rechazó; vacío en los demás estados.' })
   readonly motivos!: string[];
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'P-A1B2C3D4-0007',
+    description: 'Número del recibo provisional si se vendió sin internet (HU-06.05); null si se vendió con señal.',
+  })
+  readonly provisional!: string | null;
 }
 
-export function respuestaDeVenta({ venta, estado, motivos, demorada }: VentaConEstado): RespuestaVenta {
+export function respuestaDeVenta({ venta, estado, motivos, demorada, provisional }: VentaConEstado): RespuestaVenta {
   const { datos } = venta;
   return {
     id: datos.id,
@@ -86,5 +94,6 @@ export function respuestaDeVenta({ venta, estado, motivos, demorada }: VentaConE
     estado,
     mensaje: estado === 'pendiente' && demorada ? DEMORADA : MENSAJES[estado],
     motivos: [...motivos],
+    provisional,
   };
 }

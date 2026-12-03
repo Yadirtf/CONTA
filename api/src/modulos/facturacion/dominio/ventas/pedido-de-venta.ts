@@ -2,6 +2,7 @@ import { ErrorDominio } from '../../../../compartido/dominio/index.js';
 import { preferenciaDeDocumento, type PreferenciaDeDocumento } from '../documentos/eleccion-del-documento.js';
 import { MAXIMO_DE_LINEAS } from './limites-de-ventas.js';
 import { medioDePago, type MedioDePago } from './medio-de-pago.js';
+import type { VentaSinConexion } from './venta-sin-conexion.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -15,6 +16,11 @@ export interface PedidoDeVenta {
   readonly medioDePago: MedioDePago;
   /** `automatico` (tiquete POS si se puede) o `factura` (el comprador la pidió). HU-06.02. */
   readonly documento: PreferenciaDeDocumento;
+  /**
+   * HU-06.05: la venta se hizo sin internet y llega al volver la conexión. No entra en la huella: si la petición
+   * con señal llegó y se perdió la respuesta, el reenvío desde la cola del celular es el mismo pedido.
+   */
+  readonly sinConexion: VentaSinConexion | null;
 }
 
 /** Valida la forma del pedido. Un producto repetido se rechaza: la cantidad va en una sola línea. */
@@ -25,6 +31,8 @@ export function pedidoDeVenta(datos: {
   medioDePago: unknown;
   /** Si no viene: automatico. */
   documento?: unknown;
+  /** Ya validada (venta-sin-conexion.ts). Si no viene: una venta con señal. */
+  sinConexion?: VentaSinConexion | null;
 }): PedidoDeVenta {
   if (!UUID.test(datos.id)) throw new ErrorDominio('venta.id-invalido', 'El id de la venta es un UUID en minúsculas');
   if (datos.lineas.length === 0 || datos.lineas.length > MAXIMO_DE_LINEAS) {
@@ -45,6 +53,7 @@ export function pedidoDeVenta(datos: {
     compradorId: datos.compradorId,
     medioDePago: medioDePago(datos.medioDePago),
     documento: preferenciaDeDocumento(datos.documento ?? 'automatico'),
+    sinConexion: datos.sinConexion ?? null,
   };
 }
 

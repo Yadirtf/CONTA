@@ -1900,6 +1900,27 @@ components:
       required:
         - productoId
         - cantidad
+    VentaHechaSinConexion:
+      type: object
+      properties:
+        dispositivo:
+          type: string
+          example: A1B2C3D4
+          description: "El celular: 8 hexadecimales en mayúsculas, uno por instalación."
+        secuencia:
+          type: number
+          example: 7
+          description: La serie del recibo provisional en ese celular, de 1 a 999999, sin
+            saltos.
+        vendidaEn:
+          type: string
+          example: 2026-12-03T15:04:05.000Z
+          description: "Cuándo dice el celular que vendió (UTC). Solo informativa: no es
+            la fecha de la factura."
+      required:
+        - dispositivo
+        - secuencia
+        - vendidaEn
     NuevaVenta:
       type: object
       properties:
@@ -1935,6 +1956,13 @@ components:
           description: "automatico: tiquete POS electrónico si es a consumidor final, el
             negocio lo tiene habilitado y no pasa de 5 UVT sin impuestos; si no,
             factura. factura: el comprador pidió factura electrónica."
+        sinConexion:
+          nullable: true
+          description: Solo si la venta se hizo sin internet y llega al volver la conexión
+            (HU-06.05).
+          type: object
+          allOf:
+            - $ref: "#/components/schemas/VentaHechaSinConexion"
       required:
         - id
         - lineas
@@ -2011,6 +2039,12 @@ components:
           type: array
           items:
             type: string
+        provisional:
+          type: string
+          nullable: true
+          example: P-A1B2C3D4-0007
+          description: Número del recibo provisional si se vendió sin internet (HU-06.05);
+            null si se vendió con señal.
       required:
         - id
         - numero
@@ -2024,6 +2058,7 @@ components:
         - estado
         - mensaje
         - motivos
+        - provisional
     LineaDeNotaPedida:
       type: object
       properties:

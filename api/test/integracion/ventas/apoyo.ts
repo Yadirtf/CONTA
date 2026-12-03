@@ -28,6 +28,7 @@ import { ColaDeEmisionesPostgres } from '../../../src/modulos/facturacion/infrae
 import { EmisionesPendientesPostgres } from '../../../src/modulos/facturacion/infraestructura/persistencia/ventas/emisiones-pendientes-postgres.js';
 import { NumeracionPostgres } from '../../../src/modulos/facturacion/infraestructura/persistencia/ventas/numeracion-postgres.js';
 import { RepositorioDeVentasPostgres } from '../../../src/modulos/facturacion/infraestructura/persistencia/ventas/repositorio-de-ventas-postgres.js';
+import { VentasSinConexionPostgres } from '../../../src/modulos/facturacion/infraestructura/persistencia/ventas/ventas-sin-conexion-postgres.js';
 import { PreferenciasPostgres } from '../../../src/modulos/facturacion/infraestructura/persistencia/configuracion/preferencias-postgres.js';
 import { CustodiaAesGcm } from '../../../src/modulos/facturacion/infraestructura/custodia/custodia-aes-gcm.js';
 
@@ -115,6 +116,7 @@ export async function escenario(baseDeDatos: BaseDeDatos, rango = { desde: 99000
     emisiones: new ColaDeEmisionesPostgres(e),
     correos: new RepositorioDeCorreosPostgres(e),
     preferencias: new PreferenciasPostgres(e),
+    sinConexion: new VentasSinConexionPostgres(e),
   }));
   const deCatalogo = new UnidadDeTrabajoPostgres<RepositoriosDeCatalogo>(baseDeDatos, (e) => ({ clientes: new RepositorioClientesPostgres(e), productos: new RepositorioProductosPostgres(e) }));
   const productos = await sembrarProductos(deCatalogo, miembro, reloj.ahora());

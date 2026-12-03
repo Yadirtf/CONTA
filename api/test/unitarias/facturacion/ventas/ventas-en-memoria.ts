@@ -3,7 +3,7 @@ import type { CatalogoDeVenta } from '../../../../src/modulos/facturacion/aplica
 import type { IntentoDeCorreo } from '../../../../src/modulos/facturacion/aplicacion/puertos/repositorio-de-correos.js';
 import type { FacturaDeLaVenta } from '../../../../src/modulos/facturacion/aplicacion/puertos/repositorio-de-ventas.js';
 import type { RepositoriosDeVenta } from '../../../../src/modulos/facturacion/aplicacion/puertos/repositorios-de-venta.js';
-import { type ArticuloDelCatalogo, CorreoDeFactura, type Participante, ResolucionDeNumeracion, type Venta } from '../../../../src/modulos/facturacion/dominio/index.js';
+import { type ArticuloDelCatalogo, CorreoDeFactura, numeroProvisional, type Participante, ResolucionDeNumeracion, type Venta } from '../../../../src/modulos/facturacion/dominio/index.js';
 import { adquirenteDePrueba, emisorDePrueba } from '../datos-de-prueba.js';
 import { arroz, gaseosa } from './apoyo.js';
 
@@ -35,6 +35,8 @@ export class VentasEnMemoria implements UnidadDeTrabajo<RepositoriosDeVenta> {
   readonly facturas = new Map<string, FacturaDeLaVenta>();
   readonly correos = new Map<string, CorreoDeFactura>();
   readonly intentosDeCorreo: IntentoDeCorreo[] = [];
+  /** HU-06.05: número provisional de cada venta hecha sin internet, por id de venta. */
+  readonly provisionales = new Map<string, string>();
 
   ejecutar<T>(_contexto: ContextoEmpresa, trabajo: (r: RepositoriosDeVenta) => Promise<T>): Promise<T> {
     const antes = this.siguiente;
@@ -97,6 +99,15 @@ export class VentasEnMemoria implements UnidadDeTrabajo<RepositoriosDeVenta> {
         registrarIntento: (intento) => Promise.resolve(void this.intentosDeCorreo.push(intento)),
       },
       preferencias: { siempreFactura: () => Promise.resolve(this.siempreFactura) },
+      sinConexion: {
+        registrar: (ventaId, venta) => {
+          const provisional = numeroProvisional(venta);
+          if (this.provisionales.has(ventaId) || [...this.provisionales.values()].includes(provisional)) return Promise.resolve(false);
+          this.provisionales.set(ventaId, provisional);
+          return Promise.resolve(true);
+        },
+        provisionalDe: (ventaId) => Promise.resolve(this.provisionales.get(ventaId) ?? null),
+      },
       numeracion: {
         emisor: () => Promise.resolve(this.emisor),
         resolucionVigente: (_fecha, clase) =>
