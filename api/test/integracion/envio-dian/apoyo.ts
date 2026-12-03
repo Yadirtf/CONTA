@@ -6,6 +6,7 @@ import { UnidadDeTrabajoPostgres } from '../../../src/compartido/infraestructura
 import { Empresa } from '../../../src/modulos/empresas/index.js';
 import { RepositorioEmpresasPostgres } from '../../../src/modulos/empresas/infraestructura/persistencia/repositorio-empresas-postgres.js';
 import type { RepositoriosDeEnvio } from '../../../src/modulos/facturacion/aplicacion/puertos/repositorios-de-envio.js';
+import { RegistroDeAlertasPostgres } from '../../../src/modulos/facturacion/infraestructura/persistencia/alertas/registro-de-alertas-postgres.js';
 import { ColaDeTrabajosPostgres } from '../../../src/modulos/facturacion/infraestructura/persistencia/cola-de-trabajos-postgres.js';
 import { RegistroDeIntentosPostgres } from '../../../src/modulos/facturacion/infraestructura/persistencia/registro-de-intentos-postgres.js';
 import { RepositorioDeEnviosPostgres } from '../../../src/modulos/facturacion/infraestructura/persistencia/repositorio-de-envios-postgres.js';
@@ -20,6 +21,7 @@ export function unidadDeTrabajoDeEnvios(baseDeDatos: BaseDeDatos): UnidadDeTraba
     intentos: new RegistroDeIntentosPostgres(ejecutor),
     cola: new ColaDeTrabajosPostgres(ejecutor),
     avisos: avisosDeAceptacionPostgres(ejecutor),
+    alertas: new RegistroDeAlertasPostgres(ejecutor),
   }));
 }
 

@@ -30,6 +30,7 @@ const SEMBRADAS = [
   'conta.emisiones_de_venta',
   'conta.lineas_de_venta',
   'conta.ventas',
+  'conta.alertas_de_contingencia',
   'conta_sistema.cola_envios_dian',
   'conta.intentos_envio_dian',
   'conta.envios_dian',

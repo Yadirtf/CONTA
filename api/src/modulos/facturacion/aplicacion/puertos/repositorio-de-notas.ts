@@ -6,6 +6,8 @@ export interface EnvioDeLaNota {
   readonly envioId: string;
   readonly estado: EstadoDelEnvio;
   readonly respuesta: RespuestaDeLaDian | null;
+  /** Fallas de comunicación seguidas con la DIAN (HU-06.04): con varias, se muestra «con demora». */
+  readonly fallasSeguidas: number;
 }
 
 /** Lo que las notas ya hicieron sobre una venta (sin lo vendido, que sale de la venta). */

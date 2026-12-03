@@ -31,6 +31,7 @@ const COLUMNAS_DEL_ESTADO = {
   respuestaCodigo: enviosDian.respuestaCodigo,
   respuestaDescripcion: enviosDian.respuestaDescripcion,
   respuestaMensajes: enviosDian.respuestaMensajes,
+  creadoEn: enviosDian.creadoEn,
 };
 
 type FilaDelEstado = Pick<typeof enviosDian.$inferSelect, keyof typeof COLUMNAS_DEL_ESTADO>;
@@ -137,6 +138,7 @@ function aEnvio(f: FilaDelEstado): EnvioDian {
     fallasSeguidas: f.fallasSeguidas,
     consultas: f.consultas,
     proximoIntentoEn: f.proximoIntentoEn,
+    solicitadoEn: f.creadoEn,
     respuesta:
       f.respuestaValida === null
         ? null

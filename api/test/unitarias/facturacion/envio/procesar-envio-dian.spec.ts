@@ -5,6 +5,7 @@ import { ProcesarTrabajosVencidos } from '../../../../src/modulos/facturacion/ap
 import { AccesoDianNoConfigurado } from '../../../../src/modulos/facturacion/aplicacion/envio/acceso-dian-no-configurado.js';
 import { FallaDeComunicacionDian } from '../../../../src/modulos/facturacion/aplicacion/envio/falla-de-comunicacion-dian.js';
 import { CertificadoDeFirma } from '../../../../src/modulos/facturacion/aplicacion/firma/certificado-de-firma.js';
+import type { AlertaDeContingencia } from '../../../../src/modulos/facturacion/aplicacion/puertos/registro-de-alertas.js';
 import type { IntentoDeEnvio } from '../../../../src/modulos/facturacion/aplicacion/puertos/registro-de-intentos.js';
 import type { RepositoriosDeEnvio } from '../../../../src/modulos/facturacion/aplicacion/puertos/repositorios-de-envio.js';
 import type { ServicioWebDian } from '../../../../src/modulos/facturacion/aplicacion/puertos/servicio-web-dian.js';
@@ -21,6 +22,7 @@ function memoria() {
   const intentos: IntentoDeEnvio[] = [];
   const cola: { encolados: Date[]; completados: number } = { encolados: [], completados: 0 };
   const avisados: string[] = [];
+  const alertas: AlertaDeContingencia[] = [];
   const repositorios: RepositoriosDeEnvio = {
     envios: {
       buscar: () => Promise.resolve(EnvioDian.reconstituir(envio.instantanea())),
@@ -44,15 +46,22 @@ function memoria() {
         return Promise.resolve(false);
       },
     },
+    alertas: {
+      levantar: (a) => {
+        const nueva = !alertas.some((x) => x.nivel === a.nivel);
+        if (nueva) alertas.push(a);
+        return Promise.resolve(nueva);
+      },
+    },
   };
   const uow: UnidadDeTrabajo<RepositoriosDeEnvio> = { ejecutar: (_c, trabajo) => trabajo(repositorios) };
-  return { envio, intentos, cola, uow, avisados };
+  return { envio, intentos, cola, uow, avisados, alertas };
 }
 
 const accesoValido = { para: () => Promise.resolve({ certificado: CertificadoDeFirma.de(new Uint8Array([1]), 'clave-secreta'), testSetId: TEST_SET_ID }) };
 const reloj = { ahora: () => T0 };
 
-function procesador(servicio: Partial<ServicioWebDian>, acceso = accesoValido) {
+function procesador(servicio: Partial<ServicioWebDian>, acceso = accesoValido, relojDelProceso = reloj) {
   const m = memoria();
   const despertador = { programar: vi.fn() };
   const completo: ServicioWebDian = {
@@ -60,7 +69,7 @@ function procesador(servicio: Partial<ServicioWebDian>, acceso = accesoValido) {
     consultarValidacion: () => Promise.reject(new Error('no se esperaba')),
     ...servicio,
   };
-  return { ...m, despertador, procesar: new ProcesarEnvioDian(m.uow, completo, acceso, reloj, despertador) };
+  return { ...m, despertador, procesar: new ProcesarEnvioDian(m.uow, completo, acceso, relojDelProceso, despertador) };
 }
 
 describe('ProcesarEnvioDian (HU-02.03)', () => {
@@ -113,6 +122,45 @@ describe('ProcesarEnvioDian (HU-02.03)', () => {
     await p.procesar.ejecutar({ empresaId, envioId: 'e1' });
     expect(p.cola.completados).toBe(1);
     expect(p.intentos).toEqual([]);
+  });
+});
+
+describe('ProcesarEnvioDian: alertas de contingencia (HU-06.04)', () => {
+  const caida = { enviarSetDePruebas: () => Promise.reject(new FallaDeComunicacionDian('sin respuesta')) };
+  const aLas = (horas: number) => ({ ahora: () => new Date(T0.getTime() + horas * 3_600_000) });
+
+  async function fallarA(horas: number) {
+    const p = procesador(caida, accesoValido, aLas(horas));
+    Object.assign(p.envio, EnvioDian.reconstituir({ ...p.envio.instantanea(), proximoIntentoEn: T0 }));
+    await p.procesar.ejecutar({ empresaId, envioId: 'e1' });
+    return p;
+  }
+
+  it('en plazo no levanta alerta', async () => {
+    expect((await fallarA(23)).alertas).toEqual([]);
+  });
+
+  it('con 24 horas o menos para el plazo levanta «por-vencer» y despierta el aviso de inmediato', async () => {
+    const p = await fallarA(30);
+    expect(p.alertas).toEqual([{ envioId: 'e1', nivel: 'por-vencer', venceEn: new Date(T0.getTime() + 48 * 3_600_000) }]);
+    expect(p.despertador.programar).toHaveBeenCalledWith(new Date(T0.getTime() + 30 * 3_600_000));
+    expect(p.envio.estado).toBe('pendiente');
+  });
+
+  it('pasado el plazo levanta «vencido» y el envío sigue en cola', async () => {
+    const p = await fallarA(49);
+    expect(p.alertas.map((a) => a.nivel)).toEqual(['vencido']);
+    expect(p.cola.encolados).toHaveLength(1);
+  });
+
+  it('un documento aceptado tarde no levanta alerta', async () => {
+    const aceptada = RespuestaDeLaDian.de({ valida: true, codigo: '00', descripcion: 'ok', mensajes: [] });
+    const p = procesador({ consultarValidacion: () => Promise.resolve(aceptada) }, accesoValido, aLas(60));
+    p.envio.recibido('zip-1', T0);
+    Object.assign(p.envio, EnvioDian.reconstituir({ ...p.envio.instantanea(), proximoIntentoEn: T0 }));
+    await p.procesar.ejecutar({ empresaId, envioId: 'e1' });
+    expect(p.envio.estado).toBe('aceptado');
+    expect(p.alertas).toEqual([]);
   });
 });
 

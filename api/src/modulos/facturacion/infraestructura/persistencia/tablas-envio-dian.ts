@@ -28,6 +28,8 @@ export const enviosDian = conta.table('envios_dian', {
   respuestaCodigo: text('respuesta_codigo'),
   respuestaDescripcion: text('respuesta_descripcion'),
   respuestaMensajes: jsonb('respuesta_mensajes').$type<string[]>().notNull(),
+  // HU-06.04: lo fija la base al crear el envío; de ahí cuenta el plazo de contingencia.
+  creadoEn: timestamp('creado_en', { withTimezone: true }).notNull().defaultNow(),
   actualizadoEn: timestamp('actualizado_en', { withTimezone: true }).notNull().defaultNow(),
 });
 

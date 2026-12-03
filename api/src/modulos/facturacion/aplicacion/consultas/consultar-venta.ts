@@ -3,14 +3,14 @@ import { exigirPermiso, Permiso } from '../../../../compartido/dominio/index.js'
 import { estadoDeLaVenta, type EstadoDeLaVenta, type Venta } from '../../dominio/index.js';
 import type { RepositoriosDeVenta } from '../puertos/repositorios-de-venta.js';
 import { ventaNoEncontrada } from '../ventas/errores-de-venta.js';
-import { FALLAS_PARA_DEMORA } from '../ventas/falla-de-emision.js';
+import { estaDemorada } from '../ventas/falla-de-emision.js';
 
 export interface VentaConEstado {
   readonly venta: Venta;
   readonly estado: EstadoDeLaVenta;
   /** Por qué la DIAN no la aceptó, si la rechazó. */
   readonly motivos: readonly string[];
-  /** true si la factura todavía no sale porque su emisión falló varias veces seguidas (se sigue intentando). */
+  /** true si la factura todavía no llega a la DIAN tras varias fallas seguidas (emisión o envío); se sigue intentando. */
   readonly demorada: boolean;
 }
 
@@ -27,7 +27,7 @@ export class ConsultarVenta {
       const estado = estadoDeLaVenta(envio?.estado ?? null);
       const motivos = estado === 'rechazada' ? (envio?.respuesta?.mensajes ?? []) : [];
       const fallas = envio ? null : await emisiones.fallasDe(ventaId);
-      return { venta: guardada.venta, estado, motivos, demorada: (fallas?.intentos ?? 0) >= FALLAS_PARA_DEMORA };
+      return { venta: guardada.venta, estado, motivos, demorada: estaDemorada(envio, fallas?.intentos ?? 0) };
     });
   }
 }

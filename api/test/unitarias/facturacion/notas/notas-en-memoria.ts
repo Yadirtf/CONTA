@@ -82,7 +82,7 @@ export class NotasEnMemoria implements UnidadDeTrabajo<RepositoriosDeNota> {
           return Promise.resolve(true);
         },
         registrarEmision: (notaId, envioId) => {
-          this.envios.set(notaId, { envioId, estado: 'pendiente', respuesta: null });
+          this.envios.set(notaId, { envioId, estado: 'pendiente', respuesta: null, fallasSeguidas: 0 });
           return Promise.resolve();
         },
         envioDe: (notaId) => Promise.resolve(this.envios.get(notaId) ?? null),

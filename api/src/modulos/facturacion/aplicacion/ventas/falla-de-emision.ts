@@ -1,8 +1,20 @@
 import { ErrorDominio } from '../../../../compartido/dominio/index.js';
-import { esperaTrasFalla } from '../../dominio/index.js';
+import { esEstadoFinal, esperaTrasFalla, type EstadoDelEnvio } from '../../dominio/index.js';
 
 /** Tras estas fallas seguidas, la venta se muestra «con demora» aunque se sigue intentando. */
 export const FALLAS_PARA_DEMORA = 3;
+
+/**
+ * ¿Mostrar la venta (o nota) «con demora»? Antes de tener envío, por las fallas de su emisión (HU-06.01); con envío,
+ * por las fallas seguidas con la DIAN mientras siga abierto (HU-06.04: la DIAN caída).
+ */
+export function estaDemorada(
+  envio: { readonly estado: EstadoDelEnvio; readonly fallasSeguidas: number } | null,
+  fallasDeEmision: number,
+): boolean {
+  if (envio) return !esEstadoFinal(envio.estado) && envio.fallasSeguidas >= FALLAS_PARA_DEMORA;
+  return fallasDeEmision >= FALLAS_PARA_DEMORA;
+}
 
 /**
  * Código de una falla de emisión para guardarlo: el código estable del dominio o el nombre de la clase de error,

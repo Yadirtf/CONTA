@@ -1,7 +1,8 @@
 import { ErrorDominio } from '../../../../compartido/dominio/index.js';
 import type { ClaseDeDocumento } from '../documentos/clase-de-documento.js';
 import { esEstadoFinal, type EstadoDelEnvio } from './estado-del-envio.js';
-import { esperaDeConsulta, esperaTrasFalla, MAXIMO_DE_INTENTOS } from './politica-de-reintentos.js';
+import { nivelDeContingencia, type NivelDeContingencia } from './plazo-de-contingencia.js';
+import { esperaDeConsulta, esperaTrasFalla, seAgotaronLosReintentos } from './politica-de-reintentos.js';
 import type { RespuestaDeLaDian } from './respuesta-de-la-dian.js';
 import type { TipoDeDocumentoEnviado } from './tipo-de-documento-enviado.js';
 
@@ -23,6 +24,8 @@ export interface DatosDelEnvio {
   readonly consultas: number;
   readonly proximoIntentoEn: Date | null;
   readonly respuesta: RespuestaDeLaDian | null;
+  /** Cuándo se pidió el envío: de ahí cuentan el plazo de contingencia y el tiempo para reintentar (HU-06.04). */
+  readonly solicitadoEn: Date;
 }
 
 /**
@@ -57,6 +60,7 @@ export class EnvioDian {
       consultas: 0,
       proximoIntentoEn: ahora,
       respuesta: null,
+      solicitadoEn: ahora,
     });
   }
 
@@ -91,6 +95,9 @@ export class EnvioDian {
   get respuesta(): RespuestaDeLaDian | null {
     return this.datos.respuesta;
   }
+  get solicitadoEn(): Date {
+    return this.datos.solicitadoEn;
+  }
   instantanea(): DatosDelEnvio {
     return this.datos;
   }
@@ -98,6 +105,11 @@ export class EnvioDian {
   /** ¿Hay que llamar a la DIAN ahora? */
   tocaIntentar(ahora: Date): boolean {
     return !esEstadoFinal(this.datos.estado) && this.datos.proximoIntentoEn !== null && this.datos.proximoIntentoEn <= ahora;
+  }
+
+  /** HU-06.04: qué tan cerca está del plazo legal de contingencia. Un envío terminado ya no corre plazo. */
+  contingencia(ahora: Date): NivelDeContingencia | null {
+    return esEstadoFinal(this.datos.estado) && this.datos.estado !== 'fallido' ? null : nivelDeContingencia(this.datos.solicitadoEn, ahora);
   }
 
   /** Qué llamada corresponde: enviar el ZIP o consultar su validación. */
@@ -142,12 +154,14 @@ export class EnvioDian {
     this.programar(ahora, esperaTrasFalla(fallasSeguidas));
   }
 
+  /** HU-06.04: se reintenta sin tope de llamadas; solo se deja de intentar cuando se agota el tiempo. */
   private programar(ahora: Date, espera: number): void {
-    if (this.datos.intentos >= MAXIMO_DE_INTENTOS) {
+    const proximo = new Date(ahora.getTime() + espera);
+    if (seAgotaronLosReintentos(this.datos.solicitadoEn, proximo)) {
       this.datos = { ...this.datos, estado: 'fallido', proximoIntentoEn: null };
       return;
     }
-    this.datos = { ...this.datos, proximoIntentoEn: new Date(ahora.getTime() + espera) };
+    this.datos = { ...this.datos, proximoIntentoEn: proximo };
   }
 
   private exigirAbierto(): void {

@@ -3,7 +3,7 @@ import { exigirPermiso, Permiso } from '../../../../compartido/dominio/index.js'
 import { estadoDeLaVenta, type EstadoDeLaVenta, type NotaDeAjuste } from '../../dominio/index.js';
 import { notaNoEncontrada } from '../notas/errores-de-nota.js';
 import type { RepositoriosDeNota } from '../puertos/repositorios-de-nota.js';
-import { FALLAS_PARA_DEMORA } from '../ventas/falla-de-emision.js';
+import { estaDemorada } from '../ventas/falla-de-emision.js';
 
 export interface NotaConEstado {
   readonly nota: NotaDeAjuste;
@@ -27,7 +27,7 @@ export class ConsultarNota {
       const estado = estadoDeLaVenta(envio?.estado ?? null);
       const motivos = estado === 'rechazada' ? (envio?.respuesta?.mensajes ?? []) : [];
       const fallas = envio ? null : await emisiones.fallasDe(notaId);
-      return { nota, estado, motivos, demorada: (fallas?.intentos ?? 0) >= FALLAS_PARA_DEMORA };
+      return { nota, estado, motivos, demorada: estaDemorada(envio, fallas?.intentos ?? 0) };
     });
   }
 }

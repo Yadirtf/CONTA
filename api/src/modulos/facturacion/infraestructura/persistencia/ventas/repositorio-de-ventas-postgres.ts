@@ -81,8 +81,8 @@ export class RepositorioDeVentasPostgres implements RepositorioDeVentas {
     if (!fila) return null;
     const envio = await new RepositorioDeEnviosPostgres(this.ejecutor).buscar(fila.envioId);
     if (!envio) throw new Error(`La venta ${ventaId} apunta a un envío que no existe`);
-    const { estado, respuesta } = envio.instantanea();
-    return { envioId: fila.envioId, estado, respuesta };
+    const { estado, respuesta, fallasSeguidas } = envio.instantanea();
+    return { envioId: fila.envioId, estado, respuesta, fallasSeguidas };
   }
 
   async facturaDe(ventaId: string): Promise<FacturaDeLaVenta | null> {

@@ -3,6 +3,7 @@ import { RELOJ, type Reloj } from '../../compartido/aplicacion/index.js';
 import { RelojDelSistema } from '../../compartido/infraestructura/reloj-del-sistema.js';
 import { CatalogoModule } from '../catalogo/index.js';
 import { EmpresasModule } from '../empresas/index.js';
+import { PROVEEDORES_DE_ALERTAS } from './composicion-alertas.js';
 import { PROVEEDORES_DE_ENVIO_DIAN } from './composicion-envio-dian.js';
 import { PROVEEDORES_DE_VENTAS } from './composicion-ventas.js';
 import { PROVEEDORES_DE_NOTAS } from './composicion-notas.js';
@@ -18,6 +19,7 @@ import {
 } from './aplicacion/puertos/generador-de-documento-electronico.js';
 import { FirmadorXadesDian } from './infraestructura/dian-directa/firma/firmador-xades-dian.js';
 import { GeneradorUblDian } from './infraestructura/dian-directa/ubl/generador-ubl-dian.js';
+import { AlertasInternasController } from './presentacion/http/alertas-internas.controller.js';
 import { TrabajosInternosController } from './presentacion/http/trabajos-internos.controller.js';
 import { ComprobanteController } from './presentacion/http/ventas/comprobante.controller.js';
 import { ConfiguracionDianController } from './presentacion/http/configuracion/configuracion-dian.controller.js';
@@ -32,13 +34,21 @@ import { NotasController } from './presentacion/http/notas/notas.controller.js';
 // EmpresasModule decide en qué empresa corre cada petición; CatalogoModule entrega lo que se vende.
 @Module({
   imports: [EmpresasModule, CatalogoModule],
-  controllers: [TrabajosInternosController, VentasController, NotasController, ComprobanteController, ConfiguracionDianController],
+  controllers: [
+    TrabajosInternosController,
+    AlertasInternasController,
+    VentasController,
+    NotasController,
+    ComprobanteController,
+    ConfiguracionDianController,
+  ],
   providers: [
     ...PROVEEDORES_DE_ENVIO_DIAN,
     ...PROVEEDORES_DE_VENTAS,
     ...PROVEEDORES_DE_NOTAS,
     ...PROVEEDORES_DE_COMPROBANTES,
     ...PROVEEDORES_DE_CONFIGURACION_DIAN,
+    ...PROVEEDORES_DE_ALERTAS,
     { provide: RELOJ, useClass: RelojDelSistema },
     { provide: GENERADOR_DE_DOCUMENTO_ELECTRONICO, useClass: GeneradorUblDian },
     {
