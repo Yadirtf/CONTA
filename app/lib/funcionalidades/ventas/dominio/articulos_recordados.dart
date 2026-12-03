@@ -12,14 +12,17 @@ abstract interface class RecuerdoDeArticulos {
 /// Cuántos productos se recuerdan por negocio.
 const maximoDeArticulosRecordados = 500;
 
-/// Busca en la API y, cuando responde, recuerda la lista completa (la búsqueda vacía). Sin conexión, busca en lo
-/// recordado: así se sigue vendiendo en modo avión. Cualquier otro rechazo se muestra tal cual.
+/// Busca en la API y, cuando responde, suma lo encontrado a lo recordado (lo más reciente primero, con su precio
+/// nuevo). La API entrega de a 50 productos por búsqueda: cada búsqueda con señal amplía lo que se puede vender sin
+/// ella. Sin conexión, busca en lo recordado: así se sigue vendiendo en modo avión. Cualquier otro rechazo se muestra
+/// tal cual.
 BuscarArticulos conRecuerdo(BuscarArticulos buscar, RecuerdoDeArticulos recuerdo, String empresaId) => (texto) async {
   final respuesta = await buscar(texto);
   switch (respuesta) {
     case Exito(:final valor):
-      if (texto.trim().isEmpty) {
-        await recuerdo.guardar(empresaId, valor.take(maximoDeArticulosRecordados).toList()).catchError((Object _) {});
+      if (valor.isNotEmpty) {
+        final antes = await recuerdo.leer(empresaId).catchError((Object _) => const <ArticuloEnVenta>[]);
+        await recuerdo.guardar(empresaId, juntarRecordados(valor, antes)).catchError((Object _) {});
       }
       return respuesta;
     case Rechazo(:final codigo):
@@ -30,3 +33,12 @@ BuscarArticulos conRecuerdo(BuscarArticulos buscar, RecuerdoDeArticulos recuerdo
       return Exito([for (final a in recordados) if (a.nombre.toLowerCase().contains(buscado)) a]);
   }
 };
+
+/// Los recién encontrados primero y después los que ya estaban, sin repetir un producto, hasta el tope.
+List<ArticuloEnVenta> juntarRecordados(List<ArticuloEnVenta> nuevos, List<ArticuloEnVenta> antes) {
+  final vistos = <String>{};
+  return [
+    for (final a in [...nuevos, ...antes])
+      if (vistos.add(a.id)) a,
+  ].take(maximoDeArticulosRecordados).toList();
+}

@@ -48,8 +48,8 @@ class _PantallaVentasSinInternetState extends State<PantallaVentasSinInternet> {
                 if (t != null && t.vacia) Text('Todavía no llegan ventas hechas sin internet.', style: suave),
                 if (t != null && !t.vacia) ...[
                   Text(
-                    'Cada celular numera sus recibos 1, 2, 3… Si falta uno, esa venta sigue en el celular sin '
-                    'señal o se borró del teléfono.',
+                    'Cada persona numera sus recibos 1, 2, 3… en su celular. Si falta uno, esa venta sigue en el '
+                    'celular sin señal o se borró del teléfono. Si uno llega fuera de orden, revísalo con quien cobró.',
                     style: suave,
                   ),
                   const SizedBox(height: EspacioConta.s4),

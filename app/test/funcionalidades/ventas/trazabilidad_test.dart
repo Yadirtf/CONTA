@@ -14,18 +14,22 @@ const _respuesta = {
   'celulares': [
     {
       'dispositivo': 'A1B2C3D4',
+      'persona': '+57 300 *** 4567',
       'recibidas': 12,
       'ultima': 14,
       'faltan': [5, 7],
       'totalQueFalta': 2,
+      'fueraDeOrden': [3],
       'ultimaLlegada': '2026-12-03T20:00:00.000Z',
     },
     {
       'dispositivo': '0F0F0F0F',
+      'persona': '+57 310 *** 0001',
       'recibidas': 3,
       'ultima': 3,
       'faltan': <int>[],
       'totalQueFalta': 0,
+      'fueraDeOrden': <int>[],
       'ultimaLlegada': '2026-12-03T19:00:00.000Z',
     },
   ],
@@ -33,10 +37,20 @@ const _respuesta = {
     {
       'ventaId': 'v1',
       'provisional': 'P-A1B2C3D4-0014',
+      'persona': '+57 300 *** 4567',
       'numero': 'SETP990000123',
       'total': '7500.00',
       'vendidaEn': '2026-12-03T15:04:05.000Z',
       'recibidaEn': '2026-12-03T20:00:00.000Z',
+    },
+    {
+      'ventaId': 'v2',
+      'provisional': 'P-0F0F0F0F-0003',
+      'persona': '+57 310 *** 0001',
+      'numero': 'SETP990000124',
+      'total': '1000.00',
+      'vendidaEn': null,
+      'recibidaEn': '2026-12-03T19:00:00.000Z',
     },
   ],
 };
@@ -70,10 +84,12 @@ void main() {
     expect(enviado.url.path, '/ventas-sin-conexion');
     expect(enviado.headers['X-Empresa'], 'e1');
     expect(t.celulares.first.faltan, [5, 7]);
-    expect(t.celulares.first.completa, isFalse);
-    expect(t.celulares.last.completa, isTrue);
-    expect(t.ventas.single.provisional, 'P-A1B2C3D4-0014');
-    expect(t.ventas.single.vendidaEn, DateTime.utc(2026, 12, 3, 15, 4, 5));
+    expect(t.celulares.first.fueraDeOrden, [3]);
+    expect(t.celulares.first.enOrden, isFalse);
+    expect(t.celulares.last.enOrden, isTrue);
+    expect(t.ventas.first.provisional, 'P-A1B2C3D4-0014');
+    expect(t.ventas.first.vendidaEn, DateTime.utc(2026, 12, 3, 15, 4, 5));
+    expect(t.ventas.last.vendidaEn, isNull);
   });
 
   test('una respuesta sin un campo es un error de formato, nunca una serie inventada', () async {
@@ -110,8 +126,11 @@ void main() {
     expect(repositorio.pedidas, ['e1']);
     expect(find.text('Celular A1B2C3D4: 12 recibidas'), findsOneWidget);
     expect(find.textContaining('Faltan por llegar: 5, 7'), findsOneWidget);
+    expect(find.textContaining('Llegaron fuera de orden: 3'), findsOneWidget);
+    expect(find.textContaining('+57 300 *** 4567'), findsNWidgets(2));
     expect(find.textContaining('Sin saltos'), findsOneWidget);
     expect(find.text('P-A1B2C3D4-0014 → SETP990000123'), findsOneWidget);
+    expect(find.textContaining('hora del celular dudosa'), findsOneWidget);
   });
 
   testWidgets('si faltan más de los que manda la API, dice cuántos más', (tester) async {
@@ -121,6 +140,7 @@ void main() {
           celulares: [
             SerieDeUnCelular(
               dispositivo: 'A1B2C3D4',
+              persona: '+57 300 *** 4567',
               recibidas: 1,
               ultima: 60,
               faltan: [for (var i = 1; i <= 50; i++) i],

@@ -3,13 +3,14 @@ import 'dart:math';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../../../nucleo/almacen_del_celular.dart';
 import '../dominio/ventas.dart';
 import 'cuaderno_de_json.dart';
 
 /// HU-06.05: el cuaderno de ventas sin conexión en el almacén cifrado del sistema (Keystore en Android). Si el texto
 /// guardado no se puede leer, lanza: nunca se empieza un cuaderno nuevo encima de ventas que esperan.
 class AlmacenDelCuadernoSeguro implements AlmacenDelCuaderno {
-  AlmacenDelCuadernoSeguro([FlutterSecureStorage? almacen]) : _almacen = almacen ?? const FlutterSecureStorage();
+  AlmacenDelCuadernoSeguro([FlutterSecureStorage? almacen]) : _almacen = almacen ?? almacenDelCelular;
 
   final FlutterSecureStorage _almacen;
   static const _clave = 'conta.ventas-sin-conexion';
@@ -33,7 +34,7 @@ String dispositivoNuevo([Random? azar]) {
 
 /// HU-06.05: los productos recordados de cada negocio, también cifrados (los precios del negocio no quedan a la vista).
 class RecuerdoDeArticulosSeguro implements RecuerdoDeArticulos {
-  RecuerdoDeArticulosSeguro([FlutterSecureStorage? almacen]) : _almacen = almacen ?? const FlutterSecureStorage();
+  RecuerdoDeArticulosSeguro([FlutterSecureStorage? almacen]) : _almacen = almacen ?? almacenDelCelular;
 
   final FlutterSecureStorage _almacen;
   static String _clave(String empresaId) => 'conta.articulos.$empresaId';

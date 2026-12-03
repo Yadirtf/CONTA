@@ -1,4 +1,5 @@
 import 'package:conta_app/funcionalidades/empresas/dominio/empresas.dart';
+import 'package:conta_app/funcionalidades/empresas/dominio/recuerdo_de_empresas.dart';
 
 /// API de empresas falsa: la persona pertenece a las empresas de [empresas] y solo a esas.
 class RepositorioDeEmpresasFalso implements RepositorioDeEmpresas {
@@ -10,8 +11,13 @@ class RepositorioDeEmpresasFalso implements RepositorioDeEmpresas {
   final pedidasDentro = <String>[];
   Respuesta<List<Empresa>>? respuestaAlListar;
 
+  /// Como el modo avión: listar y pedir datos responden «sin conexión».
+  bool sinSenal = false;
+  static const _sinConexion = Rechazo<Never>(Rechazo.sinConexion, 'Sin conexión con el servidor.');
+
   @override
-  Future<Respuesta<List<Empresa>>> misEmpresas() async => respuestaAlListar ?? Exito([...empresas]);
+  Future<Respuesta<List<Empresa>>> misEmpresas() async =>
+      sinSenal ? _sinConexion : respuestaAlListar ?? Exito([...empresas]);
 
   /// Respuestas a invitaciones, en orden: «id:aceptar» o «id:rechazar».
   final respuestas = <String>[];
@@ -40,6 +46,7 @@ class RepositorioDeEmpresasFalso implements RepositorioDeEmpresas {
   @override
   Future<Respuesta<Empresa>> datosDe(String empresaId) async {
     pedidasDentro.add(empresaId);
+    if (sinSenal) return _sinConexion;
     final suya = empresas.where((e) => e.id == empresaId);
     return suya.isEmpty ? const Rechazo('empresa.no-encontrada', 'No encontramos esa empresa') : Exito(suya.single);
   }
@@ -76,3 +83,14 @@ Membresia membresiaDe(Rol rol, {bool invitada = false}) => Membresia(
 const panaderia = Empresa(id: 'e-pan', razonSocial: 'Panadería La Espiga');
 const ferreteria = Empresa(id: 'e-fer', razonSocial: 'Ferretería El Tornillo');
 const drogueria = Empresa(id: 'e-dro', razonSocial: 'Droguería Salud');
+
+/// Empresas recordadas en memoria, por celular (HU-06.05).
+class RecuerdoDeEmpresasEnMemoria implements RecuerdoDeEmpresas {
+  final porCelular = <String, List<Empresa>>{};
+
+  @override
+  Future<List<Empresa>?> leer(String celular) async => porCelular[celular];
+
+  @override
+  Future<void> guardar(String celular, List<Empresa> empresas) async => porCelular[celular] = [...empresas];
+}

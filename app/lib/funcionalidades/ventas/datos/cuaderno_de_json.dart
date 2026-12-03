@@ -6,7 +6,7 @@ import '../dominio/ventas.dart';
 Map<String, Object?> jsonDeCuaderno(CuadernoSinConexion c) => {
   'version': 1,
   'dispositivo': c.dispositivo,
-  'ultimaSecuencia': c.ultimaSecuencia,
+  'ultimas': c.ultimas,
   'pendientes': [for (final v in c.pendientes) _jsonDeVenta(v)],
 };
 
@@ -17,7 +17,7 @@ CuadernoSinConexion cuadernoDeJson(Object? datos) {
     if (d['version'] != 1) throw const FormatException('Versión del cuaderno desconocida');
     return CuadernoSinConexion(
       dispositivo: d['dispositivo'] as String,
-      ultimaSecuencia: d['ultimaSecuencia'] as int,
+      ultimas: {for (final e in (d['ultimas'] as Map).entries) e.key as String: e.value as int},
       pendientes: [for (final v in d['pendientes'] as List) _ventaDeJson(v as Map)],
     );
   } on FormatException {

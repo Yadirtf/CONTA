@@ -2,21 +2,26 @@
 
 import '../../../nucleo/respuesta.dart';
 
-/// La serie de recibos provisionales de un celular, como la ve la API.
+/// La serie de recibos provisionales de una persona en un celular, como la ve la API.
 final class SerieDeUnCelular {
   const SerieDeUnCelular({
     required this.dispositivo,
+    required this.persona,
     required this.recibidas,
     required this.ultima,
     required this.faltan,
     required this.totalQueFalta,
+    this.fueraDeOrden = const [],
     required this.ultimaLlegada,
   });
 
   /// Como aparece en el recibo: `P-<dispositivo>-0007`.
   final String dispositivo;
 
-  /// Recibos de este celular que ya llegaron con su factura.
+  /// Quién cobró: su celular enmascarado (+57 300 *** 4567).
+  final String persona;
+
+  /// Recibos de esta serie que ya llegaron con su factura.
   final int recibidas;
 
   /// El número de recibo más alto que llegó.
@@ -27,10 +32,13 @@ final class SerieDeUnCelular {
 
   /// Cuántos faltan en total; puede ser más que [faltan].
   final int totalQueFalta;
+
+  /// Recibos que llegaron después de uno mayor: una venta que estuvo atascada, o una puesta para tapar un salto.
+  final List<int> fueraDeOrden;
   final DateTime ultimaLlegada;
 
-  /// Sin saltos: todos los recibos del 1 al [ultima] llegaron.
-  bool get completa => totalQueFalta == 0;
+  /// Sin saltos ni llegadas fuera de orden: todos los recibos del 1 al [ultima] llegaron, en orden.
+  bool get enOrden => totalQueFalta == 0 && fueraDeOrden.isEmpty;
 }
 
 /// Un recibo provisional con su factura y sus dos horas.
@@ -38,6 +46,7 @@ final class VentaLlegadaSinConexion {
   const VentaLlegadaSinConexion({
     required this.ventaId,
     required this.provisional,
+    required this.persona,
     required this.numero,
     required this.total,
     required this.vendidaEn,
@@ -47,12 +56,15 @@ final class VentaLlegadaSinConexion {
   final String ventaId;
   final String provisional;
 
+  /// Quién cobró: su celular enmascarado.
+  final String persona;
+
   /// El número de la factura o del tiquete POS.
   final String numero;
   final String total;
 
-  /// Cuándo se cobró, según la hora del celular (solo informativa).
-  final DateTime vendidaEn;
+  /// Cuándo se cobró, según la hora del celular (solo informativa). null si esa hora era imposible.
+  final DateTime? vendidaEn;
 
   /// Cuándo llegó a la API y se emitió la factura.
   final DateTime recibidaEn;

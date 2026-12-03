@@ -1,6 +1,7 @@
 import 'package:conta_app/app.dart';
 import 'package:conta_app/funcionalidades/acceso/dominio/acceso.dart';
 import 'package:conta_app/funcionalidades/acceso/presentacion/controlador_de_acceso.dart';
+import 'package:conta_app/funcionalidades/empresas/datos/repositorio_de_empresas_con_recuerdo.dart';
 import 'package:conta_app/funcionalidades/empresas/dominio/empresas.dart';
 import 'package:conta_app/funcionalidades/salud/dominio/estado_api.dart';
 import 'package:conta_app/funcionalidades/ventas/dominio/ventas.dart';
@@ -29,12 +30,12 @@ class _TrazabilidadVacia implements RepositorioDeTrazabilidadSinConexion {
 }
 
 /// HU-06.05: la app con sesión, dentro de un negocio con el rol dado.
-Widget _adentroComo(Rol rol) {
+Widget _adentroComo(Rol rol, {RepositorioDeEmpresas? empresas}) {
   final almacen = AlmacenEnMemoria()
     ..sesion = SesionGuardada(token: 'x', venceEn: DateTime.now().add(const Duration(days: 1)), celular: '+573001234567');
   return ContaApp(
     acceso: ControladorDeAcceso(RepositorioDeAccesoFalso(), almacen),
-    empresas: RepositorioDeEmpresasFalso([Empresa(id: 'e1', razonSocial: 'Tienda', membresia: membresiaDe(rol))]),
+    empresas: empresas ?? RepositorioDeEmpresasFalso([Empresa(id: 'e1', razonSocial: 'Tienda', membresia: membresiaDe(rol))]),
     miembros: RepositorioDeMiembrosFalso(),
     clientes: RepositorioDeClientesFalso(),
     productos: RepositorioDeProductosFalso(),
@@ -49,6 +50,18 @@ Widget _adentroComo(Rol rol) {
 }
 
 void main() {
+  testWidgets('HU-06.05: abierta sin señal, entra con el negocio recordado y deja vender', (tester) async {
+    final api = RepositorioDeEmpresasFalso()..sinSenal = true;
+    final recuerdo = RecuerdoDeEmpresasEnMemoria()
+      ..porCelular['+573001234567'] = [Empresa(id: 'e1', razonSocial: 'Tienda', membresia: membresiaDe(Rol.cajero))];
+    await tester.pumpWidget(
+      _adentroComo(Rol.cajero, empresas: RepositorioDeEmpresasConRecuerdo(api, recuerdo, celular: () => '+573001234567')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Tienda'), findsOneWidget);
+    expect(find.text('Vender'), findsOneWidget);
+  });
+
   testWidgets('HU-06.05: el cajero no ve «Ventas sin internet»', (tester) async {
     await tester.pumpWidget(_adentroComo(Rol.cajero));
     await tester.pumpAndSettle();
