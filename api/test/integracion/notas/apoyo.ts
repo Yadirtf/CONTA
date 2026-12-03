@@ -44,6 +44,11 @@ export interface EscenarioDeNotas {
   readonly consultar: ConsultarNota;
   readonly listar: ListarNotasDeVenta;
   readonly reparador: CompletarNotasPendientes;
+  /**
+   * El reparador con una sola nota de esta empresa en su lote. La rama de Neon de CI guarda notas de corridas anteriores
+   * (conta_api no borra) y el lote real, de todas las empresas, puede no llegar a la de la prueba.
+   */
+  reparadorDe(notaId: string): CompletarNotasPendientes;
   readonly uow: UnidadDeTrabajoPostgres<RepositoriosDeNota>;
   /** Vende 3 gaseosas (IVA 19 %) y un arroz (excluido); si `aceptar`, la DIAN de mentiras acepta la factura. */
   vender(aceptar?: boolean): Promise<string>;
@@ -99,6 +104,8 @@ export async function escenarioDeNotas(baseDeDatos: BaseDeDatos, dueno: pg.Clien
     consultar: new ConsultarNota(uow),
     listar: new ListarNotasDeVenta(uow),
     reparador: new CompletarNotasPendientes(new NotasPendientesPostgres(baseDeDatos), emitir, reloj),
+    reparadorDe: (notaId) =>
+      new CompletarNotasPendientes({ tomarVencidas: () => Promise.resolve([{ empresaId: venta.miembro.empresaId, notaId }]) }, emitir, reloj),
     uow,
     vender,
     aceptarEnvio,
