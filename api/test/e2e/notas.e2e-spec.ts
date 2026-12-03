@@ -138,6 +138,13 @@ describe.skipIf(!hayBase || !hayDueno)('notas crédito y débito (e2e)', { timeo
       expect(body).toMatchObject({ codigo: 'peticion.campo-invalido' });
     }
     await como('dueno').post(`/ventas/${ventaId}/notas`, devolucion({ lineas: [{ orden: 1, cantidad: 1 }] })).expect(400);
+    // Hallazgo B1: un concepto con nombre del prototipo no rompe la lectura (400, nunca 500).
+    for (const concepto of ['__proto__', 'toString', 'constructor']) {
+      await como('dueno').post(`/ventas/${ventaId}/notas`, devolucion({ concepto })).expect(400);
+    }
+    // Hallazgo B2: el motivo se cuenta por letras, como en la base: 5 emojis bastan.
+    await como('dueno').post(`/ventas/${ventaId}/notas`, devolucion({ motivo: '😀😀😀😀😀' })).expect(201);
+    await como('dueno').post(`/ventas/${ventaId}/notas`, devolucion({ motivo: '😀😀😀😀' })).expect(400);
   });
 
   it('no pasa del saldo de la factura ni corrige una que la DIAN no ha aceptado', async () => {
@@ -154,9 +161,15 @@ describe.skipIf(!hayBase || !hayDueno)('notas crédito y débito (e2e)', { timeo
 
   it('la nota débito suma un cargo con su IVA y sale ND', async () => {
     const ventaId = await vender();
-    const cargo = { descripcion: 'Intereses de mora', valor: '11900', tipoDeIva: 'gravado', tarifaIva: '19' };
+    const cargo = { descripcion: 'Intereses de mora', valor: '1190', tipoDeIva: 'gravado', tarifaIva: '19' };
     const { body } = await como('dueno').post(`/ventas/${ventaId}/notas`, devolucion({ tipo: 'debito', concepto: 'intereses', lineas: [cargo] })).expect(201);
-    expect(body).toMatchObject({ tipo: 'debito', numero: expect.stringMatching(/^ND\d+$/) as unknown, total: '11900.00', iva: '1900.00' });
+    expect(body).toMatchObject({ tipo: 'debito', numero: expect.stringMatching(/^ND\d+$/) as unknown, total: '1190.00', iva: '190.00' });
+    // Hallazgo M1: los cargos no pasan del total de la factura ($5.000) y una factura con débito no se anula entera.
+    const enorme = { ...cargo, valor: '1000000000' };
+    const { body: excede } = await como('dueno').post(`/ventas/${ventaId}/notas`, devolucion({ tipo: 'debito', concepto: 'gastos', lineas: [enorme] })).expect(422);
+    expect(excede).toMatchObject({ codigo: 'nota.debito-excede' });
+    const { body: anular } = await como('dueno').post(`/ventas/${ventaId}/notas`, devolucion({ concepto: 'anulacion', lineas: [] })).expect(409);
+    expect(anular).toMatchObject({ codigo: 'nota.factura-con-notas' });
   });
 
   it('otra empresa no ve ni corrige nada ajeno; un id raro es 404', async () => {

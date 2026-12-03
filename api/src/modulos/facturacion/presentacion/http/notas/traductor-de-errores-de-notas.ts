@@ -11,6 +11,9 @@ const ESTADOS: Readonly<Record<string, HttpStatus>> = {
   'nota.factura-no-aceptada': HttpStatus.CONFLICT,
   'nota.factura-con-notas': HttpStatus.CONFLICT,
   'nota.limite-por-factura': HttpStatus.CONFLICT,
+  'nota.factura-anulada': HttpStatus.CONFLICT,
+  'nota.limite-de-debitos': HttpStatus.CONFLICT,
+  'nota.debito-excede': HttpStatus.UNPROCESSABLE_ENTITY,
   'facturacion.no-habilitada': HttpStatus.CONFLICT,
   // Lo pedido pasa del saldo de la factura: es válido en forma, pero no con lo que ya se corrigió.
   'nota.cantidad-excede': HttpStatus.UNPROCESSABLE_ENTITY,

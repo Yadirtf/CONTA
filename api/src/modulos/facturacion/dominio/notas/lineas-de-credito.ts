@@ -69,7 +69,8 @@ function rebaja(vendidas: readonly LineaDeVenta[], pedida: LineaRebajada, acredi
   exigirDentroDelSaldo(desglose, saldo, pedida.orden);
   return {
     ordenDeVenta: pedida.orden,
-    descripcion: `Rebaja: ${linea.articulo.nombre}`.slice(0, 300),
+    // Se corta por letras, nunca por la mitad de un emoji (hallazgo B5).
+    descripcion: [...`Rebaja: ${linea.articulo.nombre}`].slice(0, 300).join(''),
     codigo: linea.articulo.codigo,
     unidad: '94',
     cantidad: UNO,

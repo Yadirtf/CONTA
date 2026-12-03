@@ -1,7 +1,7 @@
 import { and, asc, count, eq, gte, inArray, sql } from 'drizzle-orm';
 import { DecimalExacto, Dinero } from '../../../../../compartido/dominio/index.js';
 import type { Ejecutor } from '../../../../../compartido/infraestructura/persistencia/base-de-datos.js';
-import type { EnvioDeLaNota, RepositorioDeNotas, ResumenDeNota } from '../../../aplicacion/puertos/repositorio-de-notas.js';
+import type { EnvioDeLaNota, HistorialDeNotas, RepositorioDeNotas, ResumenDeNota } from '../../../aplicacion/puertos/repositorio-de-notas.js';
 import type { Acreditado, NotaDeAjuste, TipoDeNota } from '../../../dominio/index.js';
 import { estadoDelEnvioValido } from '../estado-del-envio-valido.js';
 import { RepositorioDeEnviosPostgres } from '../repositorio-de-envios-postgres.js';
@@ -27,6 +27,10 @@ export class RepositorioDeNotasPostgres implements RepositorioDeNotas {
   async huellaDe(id: string): Promise<string | null> {
     const [fila] = await this.ejecutor.select({ huella: notas.huella }).from(notas).where(eq(notas.id, id)).limit(1);
     return fila?.huella ?? null;
+  }
+
+  async bloquearEmpresa(): Promise<void> {
+    await this.ejecutor.execute(sql`select pg_advisory_xact_lock(hashtext('notas-de-la-empresa:' || conta_sistema.empresa_actual()::text))`);
   }
 
   async bloquearVenta(ventaId: string): Promise<void> {
@@ -56,9 +60,22 @@ export class RepositorioDeNotasPostgres implements RepositorioDeNotas {
     return acreditado;
   }
 
-  async contarDeVenta(ventaId: string): Promise<number> {
-    const [fila] = await this.ejecutor.select({ cuantas: count() }).from(notas).where(eq(notas.ventaId, ventaId));
-    return fila?.cuantas ?? 0;
+  async historialDe(ventaId: string): Promise<HistorialDeNotas> {
+    const [fila] = await this.ejecutor
+      .select({
+        acreditado: sql<string>`coalesce(sum(${notas.total}) filter (where ${notas.tipo} = 'credito'), 0)::text`,
+        debitado: sql<string>`coalesce(sum(${notas.total}) filter (where ${notas.tipo} = 'debito'), 0)::text`,
+        notas: count(),
+        debitos: sql<number>`(count(*) filter (where ${notas.tipo} = 'debito'))::int`,
+      })
+      .from(notas)
+      .where(eq(notas.ventaId, ventaId));
+    return {
+      acreditado: Dinero.de(fila?.acreditado ?? '0'),
+      debitado: Dinero.de(fila?.debitado ?? '0'),
+      notas: fila?.notas ?? 0,
+      debitos: fila?.debitos ?? 0,
+    };
   }
 
   async contarDesde(fecha: Date): Promise<number> {

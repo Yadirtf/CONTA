@@ -10,6 +10,12 @@ export {
 } from './concepto-de-nota.js';
 export { cargosDeDebito } from './cargos-de-debito.js';
 export {
+  exigirAnulacionPermitida,
+  exigirDebitoPermitido,
+  type HistorialDeLaFactura,
+  MAXIMO_DE_DEBITOS_POR_FACTURA,
+} from './historial-de-la-factura.js';
+export {
   MAXIMO_DE_CARGOS,
   MAXIMO_DE_NOTAS_POR_EMPRESA_AL_DIA,
   MAXIMO_DE_NOTAS_POR_FACTURA,

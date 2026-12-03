@@ -93,7 +93,9 @@ export function textoCanonicoDeNota(pedido: PedidoDeNota): string {
 
 function motivoDe(valor: unknown): string {
   const motivo = typeof valor === 'string' ? textoLimpio(valor) : '';
-  if (motivo.length < MOTIVO_MINIMO || motivo.length > MOTIVO_MAXIMO) {
+  // Se cuenta por letras (puntos de código), como char_length en la base: un emoji no cuenta doble (hallazgo B2).
+  const largo = [...motivo].length;
+  if (largo < MOTIVO_MINIMO || largo > MOTIVO_MAXIMO) {
     throw invalido('nota.motivo-invalido', `Cuenta en ${MOTIVO_MINIMO} a ${MOTIVO_MAXIMO} letras por qué corriges la venta`);
   }
   return motivo;

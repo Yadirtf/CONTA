@@ -251,7 +251,26 @@ BEGIN
                  AND (l.orden_de_venta IS NOT NULL OR l.cantidad_devuelta <> 0)) THEN
       RAISE EXCEPTION 'Un cargo de nota débito no devuelve mercancía' USING ERRCODE = 'check_violation';
     END IF;
+    -- Una nota débito sube lo cobrado de una factura viva y, sumadas, no pasan de lo vendido.
+    SELECT v.total AS vendido,
+           coalesce(sum(o.total) FILTER (WHERE o.tipo = 'credito'), 0) AS acreditado,
+           coalesce(sum(o.total) FILTER (WHERE o.tipo = 'debito'), 0) AS debitado,
+           count(*) FILTER (WHERE o.tipo = 'debito') AS debitos
+      INTO sumas
+      FROM conta.ventas v LEFT JOIN conta.notas o ON o.empresa_id = v.empresa_id AND o.venta_id = v.id
+     WHERE v.empresa_id = empresa AND v.id = n.venta_id
+     GROUP BY v.total;
+    -- Corre al guardar la nota débito, con las notas previas ya en fila por el candado de la venta.
+    IF sumas.debitado > sumas.vendido OR sumas.debitos > 10 OR sumas.acreditado >= sumas.vendido THEN
+      RAISE EXCEPTION 'La nota débito no cabe en la factura' USING ERRCODE = 'check_violation';
+    END IF;
     RETURN;
+  END IF;
+  -- La anulación devuelve la factura entera: solo sobre una factura sin otras notas.
+  IF n.concepto = 'anulacion' AND EXISTS (
+    SELECT 1 FROM conta.notas o WHERE o.empresa_id = empresa AND o.venta_id = n.venta_id AND o.id <> nota
+  ) THEN
+    RAISE EXCEPTION 'Solo se anula una factura sin otras notas' USING ERRCODE = 'check_violation';
   END IF;
   IF EXISTS (
     SELECT 1 FROM conta.lineas_de_nota l

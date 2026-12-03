@@ -37,6 +37,10 @@ describe('Pedido de nota (HU-06.03)', () => {
     expect(codigo(() => pedido({ motivo: 'no' }))).toBe('nota.motivo-invalido');
     expect(codigo(() => pedido({ motivo: 'x'.repeat(201) }))).toBe('nota.motivo-invalido');
     expect(codigo(() => pedido({ motivo: 5 }))).toBe('nota.motivo-invalido');
+    // Por letras, como la base: 5 emojis bastan y 201 sobran (hallazgo B2).
+    expect(pedido({ motivo: '😀😀😀😀😀' }).motivo).toBe('😀😀😀😀😀');
+    expect(codigo(() => pedido({ motivo: '😀😀😀😀' }))).toBe('nota.motivo-invalido');
+    expect(codigo(() => pedido({ motivo: '😀'.repeat(201) }))).toBe('nota.motivo-invalido');
   });
 
   it('la huella cambia con cualquier dato del pedido', () => {

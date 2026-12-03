@@ -23,7 +23,8 @@ const CERO = DecimalExacto.desde('0');
 export function cargosDeDebito(cargos: readonly CargoPedido[]): LineaDeNota[] {
   return cargos.map((cargo) => {
     const descripcion = textoLimpio(cargo.descripcion);
-    if (descripcion.length < 3 || descripcion.length > 300) {
+    const largo = [...descripcion].length; // Por letras, como char_length en la base (hallazgo B2).
+    if (largo < 3 || largo > 300) {
       throw new ErrorDominio('nota.cargo-invalido', 'Cada cargo lleva una descripción de 3 a 300 letras');
     }
     if (!VALOR.test(cargo.valor) || Dinero.de(cargo.valor).esCero() || DecimalExacto.desde(cargo.valor).comparar(TOTAL_MAXIMO) > 0) {

@@ -38,7 +38,8 @@ export function pedidoDeNotaDe(ventaId: string, cuerpo: unknown): PedidoDeNota {
   if (typeof motivo !== 'string' || motivo.length > 1000) throw campoInvalido('motivo');
   const lista = lineas ?? [];
   if (!Array.isArray(lista) || lista.length > LINEAS_MAXIMAS) throw campoInvalido('lineas');
-  const permitidos = CAMPOS_POR_CONCEPTO[concepto];
+  // Object.hasOwn: «__proto__» o «toString» no caen en el prototipo (hallazgo B1 del atacante).
+  const permitidos = Object.hasOwn(CAMPOS_POR_CONCEPTO, concepto) ? CAMPOS_POR_CONCEPTO[concepto] : undefined;
   if (permitidos) for (const linea of lista) sinCamposDeMas(linea, permitidos, 'lineas');
   return pedidoDeNota({ id, ventaId, tipo, concepto, motivo, lineas: lista });
 }

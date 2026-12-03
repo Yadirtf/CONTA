@@ -104,7 +104,7 @@ describe.skipIf(!hayBase || !hayDueno)('notas crédito y débito (integración)'
         tipo: 'debito',
         concepto: 'intereses',
         motivo: 'Intereses por pago tardío',
-        lineas: [{ descripcion: 'Intereses de mora', valor: '11900', tipoDeIva: 'gravado', tarifaIva: '19' }],
+        lineas: [{ descripcion: 'Intereses de mora', valor: '5950', tipoDeIva: 'gravado', tarifaIva: '19' }],
       }),
     );
     const { nota } = await e.consultar.ejecutar(e.duenio, notaId);
@@ -181,4 +181,39 @@ describe.skipIf(!hayBase || !hayDueno)('notas crédito y débito (integración)'
     expect(await codigoDe(b.listar.ejecutar(b.duenio, ventaId))).toBe('venta.no-encontrada');
     expect(await codigoDe(devolver(b, ventaId))).toBe('venta.no-encontrada');
   });
+
+  it('la base rechaza, aunque la API fallara, cargos que pasan de la factura y una anulación con otras notas', async () => {
+    const e = await nuevo();
+    const ventaId = await e.vender();
+    await devolver(e, ventaId);
+    await enTransaccionDeshecha(async (cliente) => {
+      await comoEmpresa(cliente, e.venta.empresaId);
+      const insertar = (tipo: string, concepto: string, prefijo: string, total: string, linea: string) => `WITH n AS (
+           INSERT INTO conta.notas (empresa_id, id, huella, venta_id, tipo, concepto, motivo, prefijo, consecutivo, emitida_en, base, iva, total, creada_por)
+           VALUES ($1, $2, $3, $4, '${tipo}', '${concepto}', 'Prueba de la base', '${prefijo}', $6, now(), ${total}, 0, ${total}, $5) RETURNING id)
+         INSERT INTO conta.lineas_de_nota (empresa_id, nota_id, orden, orden_de_venta, descripcion, unidad, cantidad, cantidad_devuelta, tipo_de_iva, tarifa_iva, base, iva, total)
+         SELECT $1, id, 1, ${linea}, 'Cargo', '94', 1, 0, 'excluido', NULL, ${total}, 0, ${total} FROM n`;
+      const valores = (consecutivo: number) => [e.venta.empresaId, nuevoId(), 'c'.repeat(64), ventaId, e.duenio.usuarioId.valor, consecutivo];
+      await cliente.query(`INSERT INTO conta.consecutivos_de_notas (empresa_id, tipo, siguiente) VALUES ($1, 'debito', 2)`, [e.venta.empresaId]);
+      await cliente.query('SET CONSTRAINTS conta.nota_cuadra, conta.linea_de_nota_cuadra IMMEDIATE');
+      // La venta vale $10.700: un cargo de $10.701 no cabe.
+      expect((await errorDe(cliente, insertar('debito', 'intereses', 'ND', '10701', 'NULL'), valores(1)))?.message).toMatch(/no cabe en la factura/);
+    });
+    await enTransaccionDeshecha(async (cliente) => {
+      await comoEmpresa(cliente, e.venta.empresaId);
+      await cliente.query(`UPDATE conta.consecutivos_de_notas SET siguiente = siguiente + 1 WHERE tipo = 'credito'`);
+      await cliente.query('SET CONSTRAINTS conta.nota_cuadra, conta.linea_de_nota_cuadra IMMEDIATE');
+      const error = await errorDe(
+        cliente,
+        `WITH n AS (
+           INSERT INTO conta.notas (empresa_id, id, huella, venta_id, tipo, concepto, motivo, prefijo, consecutivo, emitida_en, base, iva, total, creada_por)
+           VALUES ($1, $2, $3, $4, 'credito', 'anulacion', 'Anular todo', 'NC', 2, now(), 2689.08, 0, 2689.08, $5) RETURNING id)
+         INSERT INTO conta.lineas_de_nota (empresa_id, nota_id, orden, orden_de_venta, descripcion, unidad, cantidad, cantidad_devuelta, tipo_de_iva, tarifa_iva, base, iva, total)
+         SELECT $1, id, 1, 2, 'Arroz', '94', 1, 1, 'excluido', NULL, 2689.08, 0, 2689.08 FROM n`,
+        [e.venta.empresaId, nuevoId(), 'c'.repeat(64), ventaId, e.duenio.usuarioId.valor],
+      );
+      expect(error?.message).toMatch(/sin otras notas/);
+    });
+  });
 });
+

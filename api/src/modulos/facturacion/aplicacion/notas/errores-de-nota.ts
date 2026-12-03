@@ -14,7 +14,7 @@ export const soloFacturas = () =>
   new ErrorDominio('nota.solo-facturas', 'Esta venta salió con tiquete POS: por ahora solo se corrigen facturas electrónicas');
 
 export const limiteDeNotasPorFactura = () =>
-  new ErrorDominio('nota.limite-por-factura', 'Esta factura ya tiene demasiadas notas: anúlala y vuelve a facturar');
+  new ErrorDominio('nota.limite-por-factura', 'Esta factura llegó al máximo de 50 notas. Escríbenos para corregirla');
 
 export const limiteDiarioDeNotas = () =>
   new ErrorDominio('nota.limite-diario', 'Llegaste al máximo de correcciones del día. Si es un error, escríbenos');

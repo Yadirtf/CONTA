@@ -1,5 +1,6 @@
 import type { ContextoDeMiembro } from '../../../../src/compartido/aplicacion/index.js';
 import { IdEmpresa, IdUsuario } from '../../../../src/compartido/dominio/index.js';
+import { limiteDeNotasPorFactura } from '../../../../src/modulos/facturacion/aplicacion/notas/errores-de-nota.js';
 import { RegistrarNota } from '../../../../src/modulos/facturacion/aplicacion/comandos/registrar-nota.js';
 import { Venta } from '../../../../src/modulos/facturacion/dominio/index.js';
 import { configuracionDePrueba } from '../datos-de-prueba.js';
@@ -46,7 +47,7 @@ describe('RegistrarNota (HU-06.03)', () => {
     const nota = uow.guardadas.get(p.id);
     expect(nota?.datos.numero.aTexto()).toBe('NC1');
     expect(nota?.total.aTexto()).toBe('2500.00');
-    expect(uow.bloqueos).toEqual([VENTA_ID]);
+    expect(uow.bloqueos).toEqual(['empresa', VENTA_ID]);
     expect(uow.encoladas).toEqual([p.id]);
     expect(emitir.ejecutar).toHaveBeenCalledWith(duenio, p.id);
   });
@@ -132,4 +133,24 @@ describe('RegistrarNota (HU-06.03)', () => {
     expect(emitir.ejecutar).toHaveBeenCalledTimes(1);
     expect(await codigoDeAsync(registrar.ejecutar(duenio, { ...p, motivo: 'Otro motivo distinto' }))).toBe('nota.id-en-uso');
   });
+
+  it('la nota débito no pasa del total de la factura ni cae sobre una factura devuelta entera (hallazgo M1)', async () => {
+    const cargo = (valor: string) => conId({ tipo: 'debito', concepto: 'intereses', lineas: [{ descripcion: 'Intereses', valor, tipoDeIva: 'excluido', tarifaIva: null }] });
+    const { uow, registrar } = montar();
+    expect(await codigoDeAsync(registrar.ejecutar(duenio, cargo('1000000000')))).toBe('nota.debito-excede');
+    await registrar.ejecutar(duenio, cargo('13900')); // la factura vale $13.900
+    expect(await codigoDeAsync(registrar.ejecutar(duenio, cargo('0.01')))).toBe('nota.debito-excede');
+    expect(uow.siguiente.debito).toBe(2);
+    const anulada = montar();
+    await anulada.registrar.ejecutar(duenio, conId({ concepto: 'anulacion', lineas: [] }));
+    expect(await codigoDeAsync(anulada.registrar.ejecutar(duenio, cargo('100')))).toBe('nota.factura-anulada');
+  });
+
+  it('no anula una factura que ya tiene una nota débito, y el tope de 50 dice la verdad (M1 y B4)', async () => {
+    const { registrar } = montar();
+    await registrar.ejecutar(duenio, conId({ tipo: 'debito', concepto: 'gastos', lineas: [{ descripcion: 'Envío', valor: '100', tipoDeIva: 'excluido', tarifaIva: null }] }));
+    expect(await codigoDeAsync(registrar.ejecutar(duenio, conId({ concepto: 'anulacion', lineas: [] })))).toBe('nota.factura-con-notas');
+    expect(limiteDeNotasPorFactura().message).not.toMatch(/anúlala/);
+  });
 });
+

@@ -1,4 +1,5 @@
 import type { ContextoEmpresa, UnidadDeTrabajo } from '../../../../src/compartido/aplicacion/index.js';
+import { Dinero } from '../../../../src/compartido/dominio/index.js';
 import type { EnvioDeLaNota } from '../../../../src/modulos/facturacion/aplicacion/puertos/repositorio-de-notas.js';
 import type { FacturaDeLaVenta } from '../../../../src/modulos/facturacion/aplicacion/puertos/repositorio-de-ventas.js';
 import type { RepositoriosDeNota } from '../../../../src/modulos/facturacion/aplicacion/puertos/repositorios-de-nota.js';
@@ -54,12 +55,25 @@ export class NotasEnMemoria implements UnidadDeTrabajo<RepositoriosDeNota> {
       notas: {
         conId: (id) => Promise.resolve(this.guardadas.get(id) ?? null),
         huellaDe: (id) => Promise.resolve(this.guardadas.get(id)?.datos.huella ?? null),
+        bloquearEmpresa: () => {
+          this.bloqueos.push('empresa');
+          return Promise.resolve();
+        },
         bloquearVenta: (ventaId) => {
           this.bloqueos.push(ventaId);
           return Promise.resolve();
         },
         acreditadoDe: (ventaId) => Promise.resolve(this.acreditado(ventaId)),
-        contarDeVenta: (ventaId) => Promise.resolve(deLaVenta(ventaId).length),
+        historialDe: (ventaId) => {
+          const notas = deLaVenta(ventaId);
+          const suma = (tipo: TipoDeNota) => Dinero.total(notas.filter((n) => n.datos.tipo === tipo).map((n) => n.total));
+          return Promise.resolve({
+            acreditado: suma('credito'),
+            debitado: suma('debito'),
+            notas: notas.length,
+            debitos: notas.filter((n) => n.datos.tipo === 'debito').length,
+          });
+        },
         contarDesde: () => Promise.resolve(this.notasDelDia),
         consumirCupoDePersona: () => Promise.resolve(!this.cupoAgotado),
         guardar: (nota) => {
