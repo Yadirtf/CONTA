@@ -6,6 +6,7 @@ export const ventasSinConexion = pgSchema('conta').table('ventas_sin_conexion', 
   ventaId: uuid('venta_id').notNull(),
   dispositivo: text('dispositivo').notNull(),
   secuencia: integer('secuencia').notNull(),
-  vendidaEn: timestamp('vendida_en', { withTimezone: true }).notNull(),
-  // recibida_en no se declara: la pone la base y conta_api no la puede escribir (ni con DEFAULT).
+  vendidaEn: timestamp('vendida_en', { withTimezone: true }),
+  // usuario_id y recibida_en no se declaran: las pone la base (el disparador) y conta_api no las puede escribir (ni con
+  // DEFAULT). Se leen con SQL.
 });

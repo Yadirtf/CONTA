@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import type { Ejecutor } from '../../../../../compartido/infraestructura/persistencia/base-de-datos.js';
 import type {
   SerieDeUnCelular,
@@ -9,8 +9,9 @@ import { numeroProvisional, type VentaSinConexion } from '../../../dominio/index
 import { ventasSinConexion } from './tabla-ventas-sin-conexion.js';
 import { ventas } from './tablas-ventas.js';
 
-// recibida_en no está en la tabla de Drizzle (conta_api no la puede escribir): se lee con SQL.
+// usuario_id y recibida_en no están en la tabla de Drizzle (conta_api no las puede escribir): se leen con SQL.
 const RECIBIDA_EN = sql<Date>`${ventasSinConexion}.recibida_en`.mapWith((v: string | Date) => new Date(v));
+const USUARIO_ID = sql<string>`${ventasSinConexion}.usuario_id`.mapWith(String);
 
 /** Corre en la transacción de una empresa: RLS solo deja ver e insertar las suyas. empresa_id lo pone la base. */
 export class VentasSinConexionPostgres implements VentasSinConexion {
@@ -41,23 +42,31 @@ export class VentasSinConexionPostgres implements VentasSinConexion {
     return fila ? numeroProvisional(fila) : null;
   }
 
-  async series(): Promise<SerieDeUnCelular[]> {
+  async series(limite: number): Promise<SerieDeUnCelular[]> {
     const filas = await this.ejecutor
       .select({
+        usuarioId: USUARIO_ID,
         dispositivo: ventasSinConexion.dispositivo,
-        secuencias: sql<number[]>`array_agg(${ventasSinConexion.secuencia} ORDER BY ${ventasSinConexion.secuencia})`,
-        ultimaLlegada: sql<string>`max(${ventasSinConexion}.recibida_en)`,
+        secuencias: sql<number[]>`array_agg(${ventasSinConexion.secuencia} ORDER BY ${RECIBIDA_EN}, ${ventasSinConexion.secuencia})`,
+        ultimaLlegada: sql<string>`max(${RECIBIDA_EN})`,
       })
       .from(ventasSinConexion)
-      .groupBy(ventasSinConexion.dispositivo)
-      .orderBy(ventasSinConexion.dispositivo);
-    return filas.map((f) => ({ dispositivo: f.dispositivo, secuencias: f.secuencias.map(Number), ultimaLlegada: new Date(f.ultimaLlegada) }));
+      .groupBy(USUARIO_ID, ventasSinConexion.dispositivo)
+      .orderBy(sql`max(${RECIBIDA_EN}) DESC`, ventasSinConexion.dispositivo)
+      .limit(limite);
+    return filas.map((f) => ({
+      usuarioId: f.usuarioId,
+      dispositivo: f.dispositivo,
+      secuencias: f.secuencias.map(Number),
+      ultimaLlegada: new Date(f.ultimaLlegada),
+    }));
   }
 
   async recientes(limite: number): Promise<VentaSinConexionRecibida[]> {
     const filas = await this.ejecutor
       .select({
         ventaId: ventasSinConexion.ventaId,
+        usuarioId: USUARIO_ID,
         dispositivo: ventasSinConexion.dispositivo,
         secuencia: ventasSinConexion.secuencia,
         vendidaEn: ventasSinConexion.vendidaEn,
@@ -67,11 +76,12 @@ export class VentasSinConexionPostgres implements VentasSinConexion {
         total: ventas.total,
       })
       .from(ventasSinConexion)
-      .innerJoin(ventas, eq(ventas.id, ventasSinConexion.ventaId))
+      .innerJoin(ventas, and(eq(ventas.empresaId, ventasSinConexion.empresaId), eq(ventas.id, ventasSinConexion.ventaId)))
       .orderBy(desc(RECIBIDA_EN), desc(ventasSinConexion.secuencia))
       .limit(limite);
     return filas.map((f) => ({
       ventaId: f.ventaId,
+      usuarioId: f.usuarioId,
       provisional: numeroProvisional(f),
       numero: `${f.prefijo}${f.consecutivo}`,
       total: f.total,

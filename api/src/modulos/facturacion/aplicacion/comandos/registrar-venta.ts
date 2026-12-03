@@ -2,13 +2,13 @@ import type { ContextoDeMiembro, Reloj, UnidadDeTrabajo } from '../../../../comp
 import { Dinero, exigirPermiso, Permiso } from '../../../../compartido/dominio/index.js';
 import {
   claseParaLaVenta,
+  conHoraRevisada,
   MAXIMO_DE_VENTAS_POR_EMPRESA_AL_DIA,
   MAXIMO_DE_VENTAS_POR_PERSONA_AL_DIA,
   MomentoDeEmision,
   UN_DIA_EN_MS,
   NumeroDeFactura,
   type PedidoDeVenta,
-  revisarHoraDeclarada,
   Venta,
 } from '../../dominio/index.js';
 import type { CatalogoDeVenta } from '../puertos/catalogo-de-venta.js';
@@ -21,7 +21,6 @@ import {
   facturacionNoHabilitada,
   limiteDeVentasPorPersona,
   limiteDiarioDeVentas,
-  provisionalEnUso,
   sinResolucionVigente,
   ventaConOtroPedido,
 } from '../ventas/errores-de-venta.js';
@@ -65,7 +64,6 @@ export class RegistrarVenta {
     const huella = await huellaDelPedido(pedido);
     const previa = await this.ventaPrevia(contexto, pedido.id, huella);
     if (previa) return this.conProvisional(contexto, pedido, previa);
-    if (pedido.sinConexion) revisarHoraDeclarada(pedido.sinConexion, this.reloj.ahora());
 
     const { nitDelFacturador } = await this.configuracionDian.para(contexto, 'factura').catch(() => {
       throw facturacionNoHabilitada();
@@ -113,7 +111,9 @@ export class RegistrarVenta {
           creadaPor: contexto.usuarioId.valor,
         });
         if (!(await ventas.guardar(venta, vigente.id))) throw new ChoqueDeVenta();
-        if (pedido.sinConexion && !(await sinConexion.registrar(venta.id, pedido.sinConexion))) throw provisionalEnUso();
+        // Facturar lo cobrado pesa más que el enlace: si el provisional choca (un cuaderno copiado a otro celular),
+        // la venta se registra igual, sin provisional, y la app lo ve en la respuesta.
+        if (pedido.sinConexion) await sinConexion.registrar(venta.id, conHoraRevisada(pedido.sinConexion, ahora));
         await emisiones.encolar(venta.id, new Date(ahora.getTime() + ESPERA_DEL_REPARADOR_MS));
       });
     } catch (error) {
@@ -147,7 +147,9 @@ export class RegistrarVenta {
   /**
    * HU-06.05: la venta con señal llegó pero su respuesta se perdió, y el celular la reenvía desde su cola con un número
    * provisional. Es la misma venta; se intenta enlazar el provisional para que la serie del celular no muestre un
-   * salto. Si no se puede (ya tenía uno, ese número es de otra venta o la venta es vieja), la venta no cambia.
+   * salto. Solo lo enlaza quien la cobró: nadie puede meter la venta de otra persona en su serie. Si no se puede (ya
+   * tenía uno, ese número es de otra venta, o la venta no se emitió ni ahora ni a la hora que dice el celular), la
+   * venta no cambia.
    */
   private async conProvisional(
     contexto: ContextoDeMiembro,
@@ -157,8 +159,10 @@ export class RegistrarVenta {
     const declarada = pedido.sinConexion;
     if (declarada) {
       await this.unidadDeTrabajo
-        .ejecutar(contexto, async ({ sinConexion }) => {
-          if ((await sinConexion.provisionalDe(previa.ventaId)) === null) await sinConexion.registrar(previa.ventaId, declarada);
+        .ejecutar(contexto, async ({ ventas, sinConexion }) => {
+          if ((await ventas.conId(previa.ventaId))?.venta.datos.creadaPor !== contexto.usuarioId.valor) return;
+          if ((await sinConexion.provisionalDe(previa.ventaId)) !== null) return;
+          await sinConexion.registrar(previa.ventaId, conHoraRevisada(declarada, this.reloj.ahora()));
         })
         .catch(() => undefined);
     }

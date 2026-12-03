@@ -3,6 +3,7 @@ import { RELOJ, type Reloj } from '../../compartido/aplicacion/index.js';
 import { RelojDelSistema } from '../../compartido/infraestructura/reloj-del-sistema.js';
 import { CatalogoModule } from '../catalogo/index.js';
 import { EmpresasModule } from '../empresas/index.js';
+import { IdentidadModule } from '../identidad/index.js';
 import { PROVEEDORES_DE_ALERTAS } from './composicion-alertas.js';
 import { PROVEEDORES_DE_ENVIO_DIAN } from './composicion-envio-dian.js';
 import { PROVEEDORES_DE_VENTAS } from './composicion-ventas.js';
@@ -32,9 +33,10 @@ import { NotasController } from './presentacion/http/notas/notas.controller.js';
 // El envío a la DIAN se compone aparte, en composicion-envio-dian.ts, las ventas (HU-06.01) en composicion-ventas.ts
 // el comprobante con su correo (HU-06.08) en composicion-comprobantes.ts y la configuración DIAN del dueño
 // (HU-07.04) en composicion-configuracion-dian.ts y las notas crédito y débito (HU-06.03) en composicion-notas.ts.
-// EmpresasModule decide en qué empresa corre cada petición; CatalogoModule entrega lo que se vende.
+// EmpresasModule decide en qué empresa corre cada petición; CatalogoModule entrega lo que se vende; IdentidadModule
+// dice quién cobró cada serie sin internet.
 @Module({
-  imports: [EmpresasModule, CatalogoModule],
+  imports: [EmpresasModule, CatalogoModule, IdentidadModule],
   controllers: [
     TrabajosInternosController,
     AlertasInternasController,

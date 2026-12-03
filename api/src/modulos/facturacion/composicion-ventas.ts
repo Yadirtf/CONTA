@@ -11,6 +11,9 @@ import { RegistrarVenta } from './aplicacion/comandos/registrar-venta.js';
 import { SolicitarEnvioDian } from './aplicacion/comandos/solicitar-envio-dian.js';
 import { ConsultarVenta } from './aplicacion/consultas/consultar-venta.js';
 import { ConsultarTrazabilidadSinConexion } from './aplicacion/consultas/consultar-trazabilidad-sin-conexion.js';
+import { CELULARES_DE_QUIEN_VENDE, type CelularesDeQuienVende } from './aplicacion/puertos/celulares-de-quien-vende.js';
+import { CelularesConIdentidad } from './infraestructura/identidad/celulares-con-identidad.js';
+import { CelularesDePersonas } from '../identidad/index.js';
 import { CATALOGO_DE_VENTA, type CatalogoDeVenta } from './aplicacion/puertos/catalogo-de-venta.js';
 import { FUENTE_DE_EMISIONES_PENDIENTES, type FuenteDeEmisionesPendientes } from './aplicacion/puertos/cola-de-emisiones.js';
 import { DESPERTADOR, type Despertador } from './aplicacion/puertos/cola-de-trabajos.js';
@@ -102,7 +105,13 @@ export const PROVEEDORES_DE_VENTAS: Provider[] = [
   { provide: ConsultarVenta, useFactory: (uow: DeVentas) => new ConsultarVenta(uow), inject: [UNIDAD_DE_TRABAJO_DE_VENTAS] },
   {
     provide: ConsultarTrazabilidadSinConexion,
-    useFactory: (uow: DeVentas) => new ConsultarTrazabilidadSinConexion(uow),
-    inject: [UNIDAD_DE_TRABAJO_DE_VENTAS],
+    useFactory: (uow: DeVentas, celulares: CelularesDeQuienVende) => new ConsultarTrazabilidadSinConexion(uow, celulares),
+    inject: [UNIDAD_DE_TRABAJO_DE_VENTAS, CELULARES_DE_QUIEN_VENDE],
+  },
+  // Quién cobró cada serie sin internet: identidad lo dice por su API pública (HU-06.05).
+  {
+    provide: CELULARES_DE_QUIEN_VENDE,
+    useFactory: (celulares: CelularesDePersonas): CelularesDeQuienVende => new CelularesConIdentidad(celulares),
+    inject: [CelularesDePersonas],
   },
 ];

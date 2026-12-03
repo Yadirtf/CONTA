@@ -17,6 +17,7 @@ const cajero: ContextoDeMiembro = {
   rol: 'cajero',
   modo: 'simple',
 };
+const otroCajero: ContextoDeMiembro = { ...cajero, usuarioId: IdUsuario.de('bbbbbbbb-0000-4000-8000-000000000002') };
 const AHORA = new Date('2026-12-03T16:00:00Z');
 
 let contador = 0;
@@ -31,6 +32,7 @@ const pedido = (secuencia: number | null, vendidaEn = '2026-12-03T10:00:00.000Z'
 
 function montar() {
   const ventas = new VentasEnMemoria();
+  ventas.ultimoDelRango = 990000099;
   const configuracion = {
     para: () => Promise.resolve({ configuracion: configuracionDian(), nitDelFacturador: '900373076' }),
   };
@@ -81,22 +83,41 @@ describe('RegistrarVenta sin conexión (HU-06.05)', () => {
     expect((await consultar.ejecutar(cajero, conSenal.id)).provisional).toBe('P-A1B2C3D4-0005');
   });
 
-  it('dos ventas con el mismo número provisional: la segunda se rechaza y devuelve su número fiscal', async () => {
-    const { ventas, registrar } = montar();
+  it('un provisional repetido de la misma serie no impide facturar: la venta se registra sin enlazarlo', async () => {
+    const { ventas, registrar, consultar } = montar();
     await registrar.ejecutar(cajero, pedido(9));
-    expect(await codigoDeAsync(registrar.ejecutar(cajero, pedido(9)))).toBe('venta.provisional-en-uso');
-    expect(ventas.siguiente).toBe(990000001);
+    const repetida = pedido(9);
+    expect(await registrar.ejecutar(cajero, repetida)).toEqual({ ventaId: repetida.id, nueva: true });
+    expect(ventas.guardadas.size).toBe(2);
+    expect((await consultar.ejecutar(cajero, repetida.id)).provisional).toBeNull();
   });
 
-  it('rechaza una hora del futuro sin gastar número', async () => {
+  it('A1: otra persona que usa el mismo celular y número no ocupa el recibo de quien cobró', async () => {
+    const { registrar, consultar } = montar();
+    const intrusa = pedido(4);
+    await registrar.ejecutar(otroCajero, intrusa);
+    const legitima = pedido(4);
+    expect(await registrar.ejecutar(cajero, legitima)).toEqual({ ventaId: legitima.id, nueva: true });
+    expect((await consultar.ejecutar(cajero, legitima.id)).provisional).toBe('P-A1B2C3D4-0004');
+  });
+
+  it('A1: nadie enlaza su provisional a una venta que cobró otra persona', async () => {
+    const { registrar, consultar } = montar();
+    const conSenal = pedido(null);
+    await registrar.ejecutar(cajero, conSenal);
+    await registrar.ejecutar(otroCajero, pedido(1, '2026-12-03T15:59:00.000Z', conSenal.id));
+    expect((await consultar.ejecutar(cajero, conSenal.id)).provisional).toBeNull();
+  });
+
+  it('M2: una hora del celular imposible no impide facturar: se guarda como dudosa (sin hora)', async () => {
     const { ventas, registrar } = montar();
-    expect(await codigoDeAsync(registrar.ejecutar(cajero, pedido(1, '2026-12-03T16:10:00.000Z')))).toBe('venta.hora-del-celular');
-    expect(ventas.siguiente).toBe(990000000);
-  });
-
-  it('rechaza una venta sin conexión de hace más de 30 días', async () => {
-    const { registrar } = montar();
-    expect(await codigoDeAsync(registrar.ejecutar(cajero, pedido(1, '2026-10-01T10:00:00.000Z')))).toBe('venta.sin-conexion-vencida');
+    for (const hora of ['2026-12-03T16:10:00.000Z', '2026-10-01T10:00:00.000Z', '1970-01-01T00:00:00.000Z']) {
+      await registrar.ejecutar(cajero, pedido(++contador));
+      const p = pedido(++contador, hora);
+      expect(await registrar.ejecutar(cajero, p)).toEqual({ ventaId: p.id, nueva: true });
+      expect(ventas.provisionales.get(p.id)?.vendidaEn).toBeNull();
+    }
+    expect(ventas.guardadas.size).toBe(6);
   });
 
   it('una venta con señal no tiene número provisional', async () => {
@@ -110,9 +131,18 @@ describe('RegistrarVenta sin conexión (HU-06.05)', () => {
     const { ventas, registrar } = montar();
     await registrar.ejecutar(cajero, pedido(1));
     await registrar.ejecutar(cajero, pedido(3));
-    const trazabilidad = new ConsultarTrazabilidadSinConexion(ventas);
+    await registrar.ejecutar(cajero, pedido(2));
+    await registrar.ejecutar(otroCajero, pedido(1));
+    const celularesDe = vi.fn((ids: readonly string[]) =>
+      Promise.resolve(new Map(ids.filter((id) => id === cajero.usuarioId.valor).map((id) => [id, '+57 300 *** 4567']))),
+    );
+    const trazabilidad = new ConsultarTrazabilidadSinConexion(ventas, { de: celularesDe });
     const { celulares } = await trazabilidad.ejecutar({ ...cajero, rol: 'dueno' });
-    expect(celulares).toEqual([expect.objectContaining({ dispositivo: 'A1B2C3D4', recibidas: 2, ultima: 3, faltan: [2] })]);
+    // M1: cada persona tiene su serie y se sabe quién cobró; la 2, que llegó después de la 3, sale fuera de orden.
+    expect(celulares).toEqual([
+      expect.objectContaining({ dispositivo: 'A1B2C3D4', persona: '+57 300 *** 4567', recibidas: 3, faltan: [], fueraDeOrden: [2] }),
+      expect.objectContaining({ dispositivo: 'A1B2C3D4', persona: 'Persona retirada', recibidas: 1, faltan: [] }),
+    ]);
     expect(await codigoDeAsync(trazabilidad.ejecutar(cajero))).toBe('permiso.denegado');
   });
 });

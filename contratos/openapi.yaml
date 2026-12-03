@@ -2091,6 +2091,10 @@ components:
           type: string
           example: A1B2C3D4
           description: El celular, como aparece en el recibo P-A1B2C3D4-0007.
+        persona:
+          type: string
+          example: +57 300 *** 4567
+          description: "Quién cobró: su celular enmascarado."
         recibidas:
           type: number
           example: 12
@@ -2112,15 +2116,25 @@ components:
           type: number
           example: 2
           description: Cuántos recibos faltan en total.
+        fueraDeOrden:
+          example:
+            - 3
+          description: "Recibos que llegaron después de uno mayor (hasta 50): una venta
+            atascada o puesta para tapar un salto."
+          type: array
+          items:
+            type: number
         ultimaLlegada:
           type: string
           example: 2026-12-03T15:00:00.000Z
       required:
         - dispositivo
+        - persona
         - recibidas
         - ultima
         - faltan
         - totalQueFalta
+        - fueraDeOrden
         - ultimaLlegada
     VentaSinConexionRespuesta:
       type: object
@@ -2131,6 +2145,10 @@ components:
         provisional:
           type: string
           example: P-A1B2C3D4-0007
+        persona:
+          type: string
+          example: +57 300 *** 4567
+          description: "Quién cobró: su celular enmascarado."
         numero:
           type: string
           example: SETP990000123
@@ -2140,8 +2158,10 @@ components:
           example: "7500.00"
         vendidaEn:
           type: string
+          nullable: true
           example: 2026-12-03T10:04:05.000Z
-          description: Cuándo se cobró, según la hora del celular.
+          description: Cuándo se cobró, según la hora del celular. null si esa hora era
+            imposible (reloj dañado).
         recibidaEn:
           type: string
           example: 2026-12-03T15:00:00.000Z
@@ -2149,6 +2169,7 @@ components:
       required:
         - ventaId
         - provisional
+        - persona
         - numero
         - total
         - vendidaEn

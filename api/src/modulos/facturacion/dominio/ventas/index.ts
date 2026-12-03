@@ -16,8 +16,8 @@ export {
   ADELANTO_MAXIMO_MS,
   ANTIGUEDAD_MAXIMA_MS,
   numeroProvisional,
-  revisarHoraDeclarada,
+  conHoraRevisada,
   ventaSinConexion,
   type VentaSinConexion,
 } from './venta-sin-conexion.js';
-export { MAXIMO_DE_FALTANTES_A_MOSTRAR, resumenDeLaSerie, type ResumenDeLaSerie } from './serie-provisional.js';
+export { MAXIMO_DE_NUMEROS_A_MOSTRAR, resumenDeLaSerie, type ResumenDeLaSerie } from './serie-provisional.js';

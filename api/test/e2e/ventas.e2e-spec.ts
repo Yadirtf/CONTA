@@ -205,18 +205,20 @@ describe.skipIf(!hayBase || !hayDueno)('ventas (e2e)', { timeout: 30_000 }, () =
     const { body } = await como('cajero').post('/ventas', venta(producto.propio, { sinConexion })).expect(201);
     expect(body).toMatchObject({ provisional: 'P-C0FFEE01-0001', estado: 'pendiente' });
     expect(Math.abs(Date.parse((body as Venta & { emitidaEn: string }).emitidaEn) - Date.now())).toBeLessThan(300_000);
-    const otra = await como('cajero').post('/ventas', venta(producto.propio, { sinConexion })).expect(409);
-    expect(otra.body).toMatchObject({ codigo: 'venta.provisional-en-uso' });
+    // Un provisional repetido (un cuaderno copiado a otro celular) no impide facturar: sale sin enlazar.
+    const otra = await como('cajero').post('/ventas', venta(producto.propio, { sinConexion })).expect(201);
+    expect(otra.body).toMatchObject({ provisional: null, estado: 'pendiente' });
     const conSenal = (await como('cajero').post('/ventas', venta()).expect(201)).body as Venta & { provisional: unknown };
     expect(conSenal.provisional).toBeNull();
   });
 
-  it('HU-06.05: rechaza un número provisional mal formado, con campos de más o con hora del futuro', async () => {
+  it('HU-06.05: rechaza un número provisional mal formado o con campos de más; una hora imposible no impide facturar', async () => {
     const bien = { dispositivo: 'C0FFEE02', secuencia: 1, vendidaEn: new Date().toISOString() };
     for (const sinConexion of [
       { ...bien, dispositivo: 'c0ffee02' },
       { ...bien, secuencia: '1' },
       { ...bien, vendidaEn: 'ayer' },
+      { ...bien, vendidaEn: '2026-11-31T10:00:00Z' },
       { ...bien, emitidaEn: '2020-01-01T00:00:00Z' },
       'P-C0FFEE02-0001',
     ]) {
@@ -224,8 +226,10 @@ describe.skipIf(!hayBase || !hayDueno)('ventas (e2e)', { timeout: 30_000 }, () =
       expect((body as { codigo: string }).codigo).toMatch(/peticion.campo-invalido|venta.sin-conexion-invalida/);
     }
     const futura = { ...bien, vendidaEn: new Date(Date.now() + 3_600_000).toISOString() };
-    const { body } = await como('cajero').post('/ventas', venta(producto.propio, { sinConexion: futura })).expect(422);
-    expect(body).toMatchObject({ codigo: 'venta.hora-del-celular' });
+    const { body } = await como('cajero').post('/ventas', venta(producto.propio, { sinConexion: futura })).expect(201);
+    expect(body).toMatchObject({ provisional: 'P-C0FFEE02-0001' });
+    const traza = (await como('dueno').get('/ventas-sin-conexion').expect(200)).body as { ventas: { provisional: string; vendidaEn: unknown }[] };
+    expect(traza.ventas.find((v) => v.provisional === 'P-C0FFEE02-0001')?.vendidaEn).toBeNull();
   });
 
   it('HU-06.05: la trazabilidad sin internet es solo del dueño y del contador, y de su negocio', async () => {
@@ -233,8 +237,14 @@ describe.skipIf(!hayBase || !hayDueno)('ventas (e2e)', { timeout: 30_000 }, () =
     const vendida = (await como('cajero').post('/ventas', venta(producto.propio, { sinConexion })).expect(201)).body as Venta;
     const { body, headers } = await como('dueno').get('/ventas-sin-conexion').expect(200);
     expect(headers['cache-control']).toBe('no-store');
-    const traza = body as { celulares: { dispositivo: string; faltan: number[] }[]; ventas: { provisional: string; numero: string }[] };
-    expect(traza.celulares.find((c) => c.dispositivo === 'C0FFEE03')).toMatchObject({ faltan: [1] });
+    const traza = body as {
+      celulares: { dispositivo: string; persona: string; faltan: number[] }[];
+      ventas: { provisional: string; numero: string; persona: string }[];
+    };
+    const serie = traza.celulares.find((c) => c.dispositivo === 'C0FFEE03');
+    expect(serie).toMatchObject({ faltan: [1] });
+    // Quién cobró, con el celular enmascarado (Ley 1581): nunca el número completo.
+    expect(serie?.persona).toMatch(/^\+57 \d{3} \*\*\* \d{4}$/);
     expect(traza.ventas).toContainEqual(expect.objectContaining({ provisional: 'P-C0FFEE03-0002', numero: vendida.numero }));
     const { body: negado } = await como('cajero').get('/ventas-sin-conexion').expect(403);
     expect(negado).toMatchObject({ codigo: 'permiso.denegado' });
