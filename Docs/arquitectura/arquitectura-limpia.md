@@ -164,8 +164,11 @@ La consola no tiene lógica fiscal ni contable propia: todo pasa por la API.
 
 ## 6. Funcionamiento sin internet (app)
 
-- La venta se registra en Drift con un id generado en el teléfono (UUID v7) y un número reservado de un bloque de consecutivos asignado por la API.
-- La cola de `sincronizacion/` envía los documentos cuando vuelve la conexión; la API es idempotente por id de documento.
+Decidido en [ADR-0020](../decisiones/0020-vender-sin-internet-con-numero-provisional.md):
+
+- Sin señal, la venta se guarda cifrada en el celular (`flutter_secure_storage`) con el id del pedido (UUID) y un **número provisional** `P-<dispositivo>-<secuencia>` de la serie propia del celular, que no es fiscal. El celular nunca numera facturas: la DIAN exige que la emisión coincida con la firma (FAD09e) y la firma solo ocurre en la API.
+- El sincronizador de `funcionalidades/ventas/` envía las ventas en orden cuando vuelve la conexión. La API es idempotente por id y les pone número fiscal y hora en ese momento. Una venta solo sale del celular cuando la API la recibió.
+- La factura de contingencia de la DIAN (numeración propia y transmisión en 30 días) queda para otra historia, con las condiciones del ADR.
 - Los conflictos se resuelven en la API: la app nunca decide el estado DIAN.
 - La app muestra el estado de cada documento (pendiente, enviado, aceptado, rechazado) con palabras del modo activo.
 
@@ -202,5 +205,4 @@ Se resuelven con el proceso de alternativas de la [guía de trabajo](../forma-de
 - ORM o constructor de consultas en la API (Prisma, TypeORM, Kysely, Drizzle).
 - Librería de firma XAdES en Node o implementación propia.
 - Proveedor de nube administrada y de KMS.
-- Estrategia de reserva de consecutivos para facturar sin internet.
 - Flutter frente a React Native con Expo (el plan recomienda Flutter; confirmar con un ADR antes de escribir la app).

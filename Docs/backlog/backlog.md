@@ -247,11 +247,18 @@ Como dueño, quiero que mis facturas se envíen aunque la DIAN esté caída, par
   - Un detector revisa los envíos abiertos sin depender de la cola: si perdieron su trabajo o su alerta, los recupera.
 - Módulos: `api/src/modulos/facturacion/` (dominio `envio-dian/`, `aplicacion/alertas/`) y `api/migraciones/0014_cola_y_contingencia.sql`.
 
-**HU-06.05 Vender sin internet** (M, L) **[VS]**
+**HU-06.05 Vender sin internet** (M, L) **[VS]** — En revisión
 Como cajero, quiero vender sin señal, para no perder clientes.
 - Dado el modo avión, cuando emito 10 facturas, entonces quedan guardadas con consecutivos válidos y se envían al volver la conexión.
 - Un documento nunca se envía dos veces (idempotencia por id).
 - Decisión [VS]: estrategia de reserva de consecutivos y de resolución de conflictos.
+- Hecho en [ADR-0020](../decisiones/0020-vender-sin-internet-con-numero-provisional.md), elegido por Inge (2026-12-03):
+  - Sin señal, la venta queda cifrada en el celular con un número provisional `P-<celular>-<secuencia>` sin saltos (el «consecutivo válido» mientras no hay señal). La factura sale al volver la conexión, con número fiscal y hora de ese momento: la DIAN rechaza una factura cuya emisión no coincide con la firma (FAD09e).
+  - Se envían en orden, con el mismo id: la API devuelve la misma venta si llega dos veces. Un rechazo deja la venta marcada con «Reintentar»; nunca se borra.
+  - La API guarda el provisional y la hora que dijo el celular (solo informativa) en `conta.ventas_sin_conexion`.
+  - Los productos se recuerdan cifrados para buscar sin señal.
+  - Pendiente: que un contador valide facturar al reconectar; la factura de contingencia de la DIAN queda para otra historia.
+- Módulos: `api/src/modulos/facturacion/` (dominio `ventas/venta-sin-conexion.ts`), `api/migraciones/0015_ventas_sin_conexion.sql` y `app/lib/funcionalidades/ventas/` (cuaderno y sincronizador).
 
 **HU-06.06 Adaptador del proveedor de respaldo** (S, M)
 Como administrador, quiero poder cambiar al proveedor externo por configuración, para tener salida si la conexión directa falla.
