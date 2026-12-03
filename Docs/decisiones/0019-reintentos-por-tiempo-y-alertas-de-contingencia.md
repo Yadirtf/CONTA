@@ -108,7 +108,7 @@ Lo que la base sostiene ahora, aunque la API falle:
 ## Consecuencias
 
 - **Variable nueva en Render:** `CORREO_DE_ALERTAS` (opcional), la dirección de soporte. Usa `CORREO_BREVO_LLAVE` y `CORREO_REMITENTE`. Sin ella, las alertas quedan guardadas y se leen en `GET /interno/alertas`.
-- **Criterio 3 parcial:** la pantalla de la consola llega con la historia del inicio de sesión de la consola (ADR-0013). Hoy la alerta queda guardada, se consulta en el endpoint interno y llega a soporte por correo. Inge decide si lo acepta así.
+- **Criterio 3 parcial:** la pantalla de la consola llega con la historia del inicio de sesión de la consola (ADR-0013). Hoy la alerta queda guardada, se consulta en el endpoint interno y llega a soporte por correo. Inge lo aceptó así el 2026-12-03: la pantalla pasa a la historia del inicio de sesión de la consola.
 - **Costo:** con la DIAN caída, cada documento hace como mucho una llamada por hora. Con 500 clientes y 60 documentos al mes, una caída de un día son unos pocos miles de llamadas cortas. Neon se despierta igual por el Worker.
 - **Pruebas que marcan un envío aceptado:** ahora deben hacerlo como el procesador, con el intento que lo respalda (`test/apoyo/dian-de-mentiras.ts`).
 - **Antes de aplicar 0014 en Neon:** revisar que no haya envíos «en-validacion» sin ZipKey (hallazgo I4). Una fila así ya no se podría actualizar.
