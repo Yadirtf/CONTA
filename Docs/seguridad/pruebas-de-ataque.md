@@ -48,3 +48,4 @@ definición del agente.
 | HU-06.08 PDF con QR por WhatsApp y correo | este PR | 150 + 126 | 8 (1 media, 7 bajas) | Todos cerrados; el ApplicationResponse forjable queda aceptado hasta el AttachedDocument ([informe](informes/hu-06-08.md)) |
 | HU-06.02 POS electrónico | este PR | 146 | 3 bajas | Todos cerrados ([informe](informes/hu-06-02.md)) |
 | HU-06.03 Notas crédito y débito | este PR | ~230 | 6 (1 media, 5 bajas) | Todos cerrados; la transición a `aceptado` de los envíos queda para HU-06.04 ([informe](informes/hu-06-03.md)) |
+| HU-06.04 Cola de envío y reintentos | este PR | ~105 | 6 (1 media, 5 bajas) | Todos cerrados; queda escrito el riesgo de forjar con la credencial de `conta_api` (ADR-0019) ([informe](informes/hu-06-04.md)) |

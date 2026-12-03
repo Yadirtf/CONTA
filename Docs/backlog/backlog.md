@@ -235,11 +235,17 @@ Como contador, quiero corregir una factura con una nota, porque las facturas no 
   - Solo dueño y contador. En la app, «Corregir» desde «Mis ventas».
 - Módulos: `api/src/modulos/facturacion/` (dominio `notas/`) y `app/lib/funcionalidades/notas/`.
 
-**HU-06.04 Cola de envío y reintentos** (M, M)
+**HU-06.04 Cola de envío y reintentos** (M, M) — En revisión
 Como dueño, quiero que mis facturas se envíen aunque la DIAN esté caída, para no perder ventas.
 - Dada una caída de la DIAN, cuando se emite, entonces el documento queda en cola y se reintenta con espera exponencial.
 - Cada intento queda registrado con fecha, hora y respuesta.
 - Si se acerca el plazo legal de contingencia, se genera una alerta en la consola.
+- Hecho en [ADR-0019](../decisiones/0019-reintentos-por-tiempo-y-alertas-de-contingencia.md):
+  - Se reintenta durante 7 días, con esperas de hasta 1 hora, en vez de rendirse tras 12 llamadas. La venta dice «con demora» tras 3 fallas seguidas.
+  - Plazo de contingencia de 48 horas: alerta «por vencer» a las 24 horas y «vencido» al pasar, por correo a soporte (`CORREO_DE_ALERTAS`) y en `GET /interno/alertas`. La pantalla de la consola llega con su inicio de sesión (ADR-0013), como aceptó Inge.
+  - La base vigila las transiciones del envío: «aceptado» exige respuesta 00 de la DIAN y el intento que la registró, y los estados finales no cambian (cierra el hueco del informe de HU-06.03). Forjarlo con la credencial robada de la API queda como riesgo escrito.
+  - Un detector revisa los envíos abiertos sin depender de la cola: si perdieron su trabajo o su alerta, los recupera.
+- Módulos: `api/src/modulos/facturacion/` (dominio `envio-dian/`, `aplicacion/alertas/`) y `api/migraciones/0014_cola_y_contingencia.sql`.
 
 **HU-06.05 Vender sin internet** (M, L) **[VS]**
 Como cajero, quiero vender sin señal, para no perder clientes.

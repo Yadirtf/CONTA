@@ -34,7 +34,7 @@ Decisión en [ADR-0008](../../../../Docs/decisiones/0008-envio-dian-con-cola-en-
 
 | Capa | Archivo | Responsabilidad |
 | --- | --- | --- |
-| `dominio/envio-dian/` | `envio-dian.ts` | Agregado con la máquina de estados: `pendiente → en-validacion → aceptado \| rechazado`, o `fallido` tras 12 fallas. |
+| `dominio/envio-dian/` | `envio-dian.ts` | Agregado con la máquina de estados: `pendiente → en-validacion → aceptado \| rechazado`, o `fallido` tras 7 días sin respuesta (HU-06.04). |
 | | `respuesta-de-la-dian.ts` | Respuesta legible (código, descripción y mensajes de rechazo), recortada a tamaños seguros. |
 | | `politica-de-reintentos.ts` | Esperas exponenciales puras tras una falla y entre consultas. |
 | `aplicacion/comandos/` | `solicitar-envio-dian.ts`, `procesar-envio-dian.ts`, `procesar-trabajos-vencidos.ts` | Los tres casos de uso de arriba. |
@@ -45,11 +45,11 @@ Decisión en [ADR-0008](../../../../Docs/decisiones/0008-envio-dian-con-cola-en-
 | | `sobre-soap.ts`, `firma-ws-security.ts`, `espacios-soap.ts`, `operaciones-dian.ts` | Sobre SOAP 1.2 con WS-Addressing y WS-Security. Firma solo `wsa:To` con exc-c14n y RSA-SHA256, y la apunta al `BinarySecurityToken`. |
 | | `cliente-http-soap.ts`, `lector-de-respuestas.ts` | POST con tiempo límite y tope de tamaño; lectura de `ZipKey` y `DianResponse` sin DTD. |
 | `infraestructura/persistencia/` | tablas, repositorio, registro de intentos y cola en Postgres | `conta.envios_dian` y `conta.intentos_envio_dian` con RLS; `conta_sistema.cola_envios_dian` solo con ids. |
-| `infraestructura/cola/` | `despertador-en-proceso.ts` | Un temporizador para la hora más próxima; no consulta la base mientras no hay trabajo. |
+| `infraestructura/cola/` | `despertador-en-proceso.ts` | Un temporizador para la hora más próxima, y la lista de las demás horas pedidas; no consulta la base mientras no hay trabajo. |
 | `infraestructura/acceso-dian/` | `acceso-dian-desde-entorno.ts` | Certificado y TestSetId de habilitación para una sola empresa, hasta HU-07.02. |
 | `presentacion/http/` | `trabajos-internos.controller.ts`, `guarda-de-trabajos-internos.ts` | Endpoint interno, fuera del contrato OpenAPI, con token Bearer comparado en tiempo constante. |
 
-**Lo que nunca cambia:** `conta_api` no puede borrar envíos ni intentos. Sobre `envios_dian` solo puede actualizar las columnas de estado, así que el XML firmado, el CUFE y el número quedan fijos. Los intentos solo se insertan.
+**Lo que nunca cambia:** `conta_api` no puede borrar envíos ni intentos. Sobre `envios_dian` solo puede actualizar las columnas de estado, así que el XML firmado, el CUFE y el número quedan fijos. Los intentos solo se insertan. Desde 0014 (HU-06.04), la base además vigila cada cambio de estado: «aceptado» exige la respuesta 00 de la DIAN y su intento.
 
 ## Ventas con factura (HU-06.01)
 
@@ -153,6 +153,25 @@ Una factura aceptada no se edita: se corrige con una nota. Decisión en [ADR-001
 | `presentacion/http/notas/` | `notas.controller.ts`, `lectura-de-nota.ts`, `respuesta-nota.ts`, `traductor-de-errores-de-notas.ts` | HTTP. |
 | `migraciones/0013_notas.sql` | | Tablas con RLS forzado y solo inserción, serie de a uno, candado por venta, saldo en disparadores diferidos, tipo del envío amarrado a su XML. |
 
+## Cola de envío y reintentos (HU-06.04)
+
+Decisión en [ADR-0019](../../../../Docs/decisiones/0019-reintentos-por-tiempo-y-alertas-de-contingencia.md). Con la DIAN caída, el documento sigue en la cola: se reintenta con esperas de 30 s hasta 1 hora durante 7 días, y cada llamada queda en `conta.intentos_envio_dian` con su hora y su respuesta. Si a las 24 horas no ha llegado, se levanta la alerta «por vencer»; a las 48 (plazo legal de contingencia), «vencido».
+
+| Capa | Archivo | Responsabilidad |
+| --- | --- | --- |
+| `dominio/envio-dian/` | `politica-de-reintentos.ts`, `plazo-de-contingencia.ts` | Esperas, tiempo máximo de reintentos (7 días) y niveles del plazo legal (48 h, aviso 24 h antes). Puros. |
+| `aplicacion/envio/` | `alerta-de-contingencia.ts` | Tras cada intento, levanta la alerta del nivel que toca, en la misma transacción. |
+| `aplicacion/alertas/` | `correo-de-alerta.ts` | El correo a soporte: número del documento, empresa (id) y horas en Colombia; sin montos ni datos del comprador. |
+| `aplicacion/comandos/` | `avisar-alerta-de-contingencia.ts`, `avisar-alertas-pendientes.ts` | Reserva y avisa una alerta (correo fuera de la transacción, con reintentos) y el lote de todas las empresas. |
+| | `atender-envios-desatendidos.ts` | Sin depender de la cola: levanta la alerta que falte y vuelve a encolar el envío que perdió su trabajo. |
+| `aplicacion/consultas/` | `listar-alertas-recientes.ts` | Las alertas recientes para soporte. |
+| `aplicacion/puertos/` | `registro-de-alertas.ts`, `avisos-de-alertas.ts` | Puertos de las alertas. |
+| `infraestructura/persistencia/` | `envios-desatendidos-postgres.ts` | Lee los envíos desatendidos con una función que solo devuelve ids. |
+| `infraestructura/persistencia/alertas/` | `registro-de-alertas-postgres.ts`, `avisos-de-alertas-postgres.ts`, `alertas-de-todas-las-empresas-postgres.ts` | Tabla con RLS; lectura de todas las empresas solo por funciones que devuelven ids y horas. |
+| `infraestructura/correo/` | `configuracion-de-alertas.ts` | `CORREO_DE_ALERTAS`. |
+| `presentacion/http/` | `alertas-internas.controller.ts` | `GET /interno/alertas` con el token interno, fuera de OpenAPI. |
+| `migraciones/0014_cola_y_contingencia.sql` | | Transiciones del envío vigiladas por la base (cierra «aceptado» sin respuesta de la DIAN) y la tabla de alertas. |
+
 ## Reglas del anexo que se aplican
 
 - **CUFE** (11.2): `SHA-384(NumFac + FecFac + HorFac + ValFac + 01 + ValImp1 + 04 + ValImp2 + 03 + ValImp3 + ValTot + NitFE + NumAdq + ClTec + TipoAmbiente)`, con los mismos textos que quedan en el XML. La prueba reproduce el ejemplo oficial de la sección 11.2.1.
@@ -196,8 +215,8 @@ El XML se escribe sin indentación ni espacios y con el orden del esquema, siemp
 
 - Custodia del certificado cifrada con KMS, NIT del certificado frente al del emisor, y auditoría de cada uso: HU-07.02.
 - AttachedDocument con el `ApplicationResponse` guardado, como adjunto del correo, antes de clientes reales: historia aparte (ADR-0015).
-- Adaptador durable de colas definitivo (reemplaza la tabla y el despertador): HU-06.04.
-- Envío en producción (`SendBillAsync`): HU-06.04 con la habilitación (EP-07). Hoy el envío va al set de pruebas.
+- Envío en producción (`SendBillAsync`): con la habilitación (EP-07). Hoy el envío va al set de pruebas.
+- Pantalla de alertas en la consola: con el inicio de sesión de la consola (ADR-0013). Alerta al dueño en la app: incremento siguiente (ADR-0019).
 - Alertas de rango por agotarse: HU-06.07.
 - Certificado por empresa (hoy sigue en `DIAN_HAB_P12_*`) y cifrado de sobre: HU-07.02.
 - Pasos de habilitación y diagnóstico con la DIAN: HU-07.01 y HU-07.03.

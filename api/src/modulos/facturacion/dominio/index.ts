@@ -11,7 +11,20 @@ export { participante, type Direccion, type Participante } from './objetos-valor
 export { TARIFAS_IVA, tarifaIva, type TarifaIva } from './objetos-valor/tarifa-iva.js';
 export { EnvioDian, type DatosDelEnvio } from './envio-dian/envio-dian.js';
 export { ESTADOS_DEL_ENVIO, esEstadoFinal, type EstadoDelEnvio } from './envio-dian/estado-del-envio.js';
-export { esperaDeConsulta, esperaTrasFalla, MAXIMO_DE_INTENTOS } from './envio-dian/politica-de-reintentos.js';
+export {
+  esperaDeConsulta,
+  esperaTrasFalla,
+  seAgotaronLosReintentos,
+  TIEMPO_MAXIMO_DE_REINTENTOS_MS,
+} from './envio-dian/politica-de-reintentos.js';
+export {
+  AVISO_ANTES_DEL_PLAZO_MS,
+  NIVELES_DE_CONTINGENCIA,
+  nivelDeContingencia,
+  PLAZO_LEGAL_DE_CONTINGENCIA_MS,
+  vencimientoDeContingencia,
+  type NivelDeContingencia,
+} from './envio-dian/plazo-de-contingencia.js';
 export { RespuestaDeLaDian, type ResultadoDeValidacion } from './envio-dian/respuesta-de-la-dian.js';
 export {
   TIPOS_DE_DOCUMENTO_ENVIADO,

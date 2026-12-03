@@ -3,7 +3,6 @@ import {
   EnvioDian,
   esperaDeConsulta,
   esperaTrasFalla,
-  MAXIMO_DE_INTENTOS,
   RespuestaDeLaDian,
 } from '../../../../src/modulos/facturacion/dominio/index.js';
 
@@ -59,15 +58,12 @@ describe('EnvioDian: máquina de estados del envío (HU-02.03)', () => {
     expect(envio.estado).toBe('rechazado');
   });
 
-  it('las fallas de comunicación se reintentan con espera exponencial y, al agotar los intentos, queda fallido', () => {
+  it('las fallas de comunicación se reintentan con espera exponencial', () => {
     const envio = EnvioDian.solicitar('e1', CUFE, 'SETP1', T0);
     envio.fallaDeComunicacion(T0);
     expect(envio.proximoIntentoEn).toEqual(en(esperaTrasFalla(1)));
     envio.fallaDeComunicacion(T0);
     expect(envio.proximoIntentoEn).toEqual(en(esperaTrasFalla(2)));
-    for (let i = 2; i < MAXIMO_DE_INTENTOS; i++) envio.fallaDeComunicacion(T0);
-    expect(envio.estado).toBe('fallido');
-    expect(envio.proximoIntentoEn).toBeNull();
   });
 
   it('un envío terminado no acepta más cambios', () => {

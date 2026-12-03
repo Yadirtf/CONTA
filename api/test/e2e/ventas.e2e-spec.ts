@@ -6,6 +6,7 @@ import { DESPERTADOR } from '../../src/modulos/facturacion/aplicacion/puertos/co
 import { PROVEEDOR_DE_ACCESO_DIAN } from '../../src/modulos/facturacion/aplicacion/puertos/proveedor-de-acceso-dian.js';
 import { PROVEEDOR_DE_CONFIGURACION_DIAN } from '../../src/modulos/facturacion/aplicacion/puertos/proveedor-de-configuracion-dian.js';
 import { conexionDelDueno, hayBase, hayDueno } from '../integracion/aislamiento/base-de-pruebas.js';
+import { aceptarFacturaDeVenta } from '../apoyo/dian-de-mentiras.js';
 import { crearDatosFiscales, crearResolucion } from '../integracion/aislamiento/fabricas.js';
 import { configuracionDePrueba } from '../integracion/ventas/apoyo.js';
 import { CONTRASENA_DE_PRUEBA, juegoDeCertificados } from '../recursos/firma/certificados-de-prueba.js';
@@ -147,11 +148,7 @@ describe.skipIf(!hayBase || !hayDueno)('ventas (e2e)', { timeout: 30_000 }, () =
     // La DIAN de mentiras: el dueño marca el envío aceptado (la API no puede escribir ese estado a mano).
     const dueno = await conexionDelDueno();
     try {
-      await dueno.query(
-        `UPDATE conta.envios_dian SET estado = 'aceptado', proximo_intento_en = NULL
-          WHERE id = (SELECT envio_id FROM conta.emisiones_de_venta WHERE venta_id = $1)`,
-        [propia.id],
-      );
+      await aceptarFacturaDeVenta(dueno, propia.id);
     } finally {
       await dueno.end();
     }

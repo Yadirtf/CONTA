@@ -124,8 +124,7 @@ describe.skipIf(!hayBase || !hayDueno)('notas crédito y débito (integración)'
     const { notaId } = await devolver(e, ventaId);
     expect(await e.uow.ejecutar(e.duenio, ({ notas }) => notas.envioDe(notaId))).toBeNull();
     e.venta.acceso.falla = false;
-    await dueno.query(`UPDATE conta_sistema.cola_emision_notas SET ejecutar_en = now() - interval '1 second' WHERE nota_id = $1`, [notaId]);
-    await e.reparador.ejecutar();
+    expect(await e.reparadorDe(notaId).ejecutar()).toEqual({ tomados: 1, conError: 0 });
     expect((await e.uow.ejecutar(e.duenio, ({ notas }) => notas.envioDe(notaId)))?.estado).toBe('pendiente');
   });
 

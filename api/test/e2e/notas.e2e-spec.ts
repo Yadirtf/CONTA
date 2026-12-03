@@ -6,6 +6,7 @@ import { DESPERTADOR } from '../../src/modulos/facturacion/aplicacion/puertos/co
 import { PROVEEDOR_DE_ACCESO_DIAN } from '../../src/modulos/facturacion/aplicacion/puertos/proveedor-de-acceso-dian.js';
 import { PROVEEDOR_DE_CONFIGURACION_DIAN } from '../../src/modulos/facturacion/aplicacion/puertos/proveedor-de-configuracion-dian.js';
 import { conexionDelDueno, hayBase, hayDueno } from '../integracion/aislamiento/base-de-pruebas.js';
+import { aceptarFacturaDeVenta } from '../apoyo/dian-de-mentiras.js';
 import { crearDatosFiscales, crearResolucion } from '../integracion/aislamiento/fabricas.js';
 import { configuracionDePrueba } from '../integracion/ventas/apoyo.js';
 import { CONTRASENA_DE_PRUEBA, juegoDeCertificados } from '../recursos/firma/certificados-de-prueba.js';
@@ -55,11 +56,7 @@ describe.skipIf(!hayBase || !hayDueno)('notas crédito y débito (e2e)', { timeo
     if (aceptar) {
       const dueno = await conexionDelDueno();
       try {
-        await dueno.query(
-          `UPDATE conta.envios_dian SET estado = 'aceptado', proximo_intento_en = NULL
-            WHERE id = (SELECT envio_id FROM conta.emisiones_de_venta WHERE venta_id = $1)`,
-          [id],
-        );
+        await aceptarFacturaDeVenta(dueno, id);
       } finally {
         await dueno.end();
       }

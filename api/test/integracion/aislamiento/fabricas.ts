@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { comoEmpresa, nuevoId } from './base-de-pruebas.js';
+import { FABRICAS_DE_ALERTAS } from './fabricas-de-alertas.js';
 import { FABRICAS_DE_CORREOS } from './fabricas-de-correos.js';
 import { FABRICAS_DE_NOTAS } from './fabricas-de-notas.js';
 
@@ -39,8 +40,8 @@ export async function insertarEnvioDian(cliente: pg.Client, empresaId: string): 
   await comoEmpresa(cliente, empresaId);
   const id = nuevoId();
   await cliente.query(
-    `INSERT INTO conta.envios_dian (empresa_id, id, cufe, numero, nit_emisor, anio, consecutivo, xml_firmado, estado)
-     VALUES ($1, $2, $3, 'SETP990000001', '900373076', 2026, 1, $4, 'pendiente')`,
+    `INSERT INTO conta.envios_dian (empresa_id, id, cufe, numero, nit_emisor, anio, consecutivo, xml_firmado, estado, proximo_intento_en)
+     VALUES ($1, $2, $3, 'SETP990000001', '900373076', 2026, 1, $4, 'pendiente', now())`,
     [empresaId, id, CUFE_DE_PRUEBA, xmlDeTipo('01')],
   );
   return id;
@@ -311,6 +312,7 @@ export const FABRICAS: Readonly<Record<string, FabricaDeFilas>> = {
   },
   ...FABRICAS_DE_CORREOS,
   ...FABRICAS_DE_NOTAS,
+  ...FABRICAS_DE_ALERTAS,
 };
 
 /** Para tablas hijas: crea la empresa (si es nueva) y deja la transacción como esa empresa. */

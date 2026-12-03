@@ -12,6 +12,8 @@ export interface EnvioDeLaVenta {
   readonly envioId: string;
   readonly estado: EstadoDelEnvio;
   readonly respuesta: RespuestaDeLaDian | null;
+  /** Fallas de comunicación seguidas con la DIAN (HU-06.04): con varias, se muestra «con demora». */
+  readonly fallasSeguidas: number;
 }
 
 /** La factura de una venta tal como se envió: lo que el comprobante y el correo toman sin recalcular. */

@@ -149,5 +149,6 @@ describe.skipIf(!hayBase)('configuración DIAN (e2e)', () => {
     const bloqueada = await como('dueno').put('/configuracion-dian/preferencias', { siempreFactura: true }).expect(429);
     expect(bloqueada.headers['retry-after']).toMatch(/^\d+$/);
     expect(bloqueada.body).toMatchObject({ codigo: 'configuracion.limite' });
-  });
+    // Hasta 31 peticiones contra Neon en CI: 5 s no siempre alcanzan.
+  }, 30_000);
 });

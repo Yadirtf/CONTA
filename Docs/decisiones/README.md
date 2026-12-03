@@ -22,6 +22,7 @@ Cada decisión de nivel 3 (ver la [guía del coordinador](../forma-de-trabajo/gu
 | [0016](0016-tiquete-pos-en-la-misma-tuberia.md) | Tiquete POS electrónico en la misma tubería de la factura, con la clase fijada por la resolución | Propuesto |
 | [0017](0017-configuracion-dian-por-empresa.md) | Configuración DIAN por empresa en facturación, con secretos de solo escritura y resoluciones que solo se agregan | Propuesto |
 | [0018](0018-notas-credito-y-debito.md) | Notas crédito y débito: líneas que salen de la factura guardada, serie propia y saldo vigilado en la base | Propuesto |
+| [0019](0019-reintentos-por-tiempo-y-alertas-de-contingencia.md) | Cola de envío: reintentos por tiempo, transiciones vigiladas por la base y alertas de contingencia | Propuesto |
 
 ## Notas
 

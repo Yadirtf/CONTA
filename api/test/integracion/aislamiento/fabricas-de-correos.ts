@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { aceptarEnvio } from '../../apoyo/dian-de-mentiras.js';
 import type { FabricaDeFilas } from './fabricas.js';
 import { crearResolucion, insertarEnvioDian, insertarVenta } from './fabricas.js';
 
@@ -18,7 +19,7 @@ export async function ventaAceptada(dueno: pg.Client, empresaId: string): Promis
   await dueno.query('INSERT INTO conta.empresas (id, razon_social) VALUES ($1, $2)', [empresaId, `Empresa ${empresaId}`]);
   const ventaId = await insertarVenta(dueno, empresaId, await crearResolucion(dueno, empresaId), COMPRADOR_CON_CORREO);
   const envioId = await insertarEnvioDian(dueno, empresaId);
-  await dueno.query(`UPDATE conta.envios_dian SET estado = 'aceptado' WHERE empresa_id = $1 AND id = $2`, [empresaId, envioId]);
+  await aceptarEnvio(dueno, envioId);
   await dueno.query('INSERT INTO conta.emisiones_de_venta (empresa_id, venta_id, envio_id) VALUES ($1, $2, $3)', [empresaId, ventaId, envioId]);
   return { ventaId, envioId };
 }
