@@ -178,15 +178,16 @@ Decisión en [ADR-0020](../../../../Docs/decisiones/0020-vender-sin-internet-con
 
 | Capa | Archivo | Responsabilidad |
 | --- | --- | --- |
-| `dominio/ventas/` | `venta-sin-conexion.ts` | Forma del dispositivo, la secuencia y la hora declarada; límites de esa hora (5 minutos al futuro, 30 días atrás) y el número provisional. Puros. |
-| `dominio/ventas/` | `serie-provisional.ts` | Resumen de la serie de un celular: recibidas, la más alta y los recibos que faltan (hasta 50). Puro. |
-| `aplicacion/consultas/` | `consultar-trazabilidad-sin-conexion.ts` | Trazabilidad para el dueño y el contador (`VerInformes`): la serie de cada celular y los 100 recibos más recientes con su factura. |
-| `aplicacion/comandos/` | `registrar-venta.ts` | Revisa la hora declarada antes de gastar número y enlaza el provisional en la misma transacción que la venta. Un reenvío de una venta que ya llegó con señal es la misma venta. |
+| `dominio/ventas/` | `venta-sin-conexion.ts` | Forma del dispositivo, la secuencia y la hora declarada (una fecha que no existe se rechaza); una hora imposible (5 minutos al futuro, 30 días atrás) queda como dudosa, sin rechazar; el número provisional. Puros. |
+| `dominio/ventas/` | `serie-provisional.ts` | Resumen de la serie de una persona en un celular: recibidas, la más alta, los recibos que faltan y los que llegaron fuera de orden (hasta 50). Puro. |
+| `aplicacion/consultas/` | `consultar-trazabilidad-sin-conexion.ts` | Trazabilidad para el dueño y el contador (`VerInformes`): las 50 series más recientes y los 100 recibos más recientes con su factura y quién los cobró. |
+| `aplicacion/puertos/`, `infraestructura/identidad/` | `celulares-de-quien-vende.ts`, `celulares-con-identidad.ts` | Quién cobró (celular enmascarado), por la API pública de identidad. |
+| `aplicacion/comandos/` | `registrar-venta.ts` | Enlaza el provisional en la misma transacción que la venta; si choca, factura igual sin enlazarlo. Un reenvío de una venta que ya llegó con señal es la misma venta, y solo quien la cobró enlaza su provisional. |
 | `aplicacion/puertos/` | `ventas-sin-conexion.ts` | Puerto del registro de provisionales. |
 | `infraestructura/persistencia/ventas/` | `ventas-sin-conexion-postgres.ts`, `tabla-ventas-sin-conexion.ts` | Tabla con RLS, solo inserción. |
 | `presentacion/http/ventas/` | `lectura-de-venta.ts`, `respuesta-venta.ts` | Lee `sinConexion` sin campos de más y devuelve `provisional`. |
 | `presentacion/http/ventas/` | `ventas-sin-conexion.controller.ts`, `respuesta-trazabilidad-sin-conexion.ts` | `GET /ventas-sin-conexion` con `@Requiere(Permiso.VerInformes)` y `no-store`. |
-| `migraciones/0015_ventas_sin_conexion.sql` | | `conta.ventas_sin_conexion`: un provisional por venta y por celular, la hora válida y solo para una venta que se emite ahora. |
+| `migraciones/0015_ventas_sin_conexion.sql` | | `conta.ventas_sin_conexion`: la serie a nombre de quien registró la venta (`usuario_id` lo pone el disparador), un provisional por venta y por serie, la hora válida o NULL, y solo para una venta que se emite ahora o a la hora que dice el celular. |
 
 ## Reglas del anexo que se aplican
 

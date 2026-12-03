@@ -54,7 +54,8 @@ Se elige la **9, de la cola**. Toma la base de la 2, suma el catálogo guardado 
 
 1. **En el celular.** Si «Confirmar» no tiene señal, la venta se guarda en el **cuaderno sin conexión**, cifrado con el Keystore del sistema por `flutter_secure_storage`. Lleva el mismo id (UUID) del pedido y un **número provisional** `P-<dispositivo>-<secuencia>`:
    - El dispositivo son 8 hexadecimales al azar por instalación.
-   - La serie de cada celular no baja ni salta.
+   - Cada persona lleva su propia serie en el celular, que no baja ni salta. Tiene como mucho 200 ventas esperando.
+   - El cuaderno vive en un almacén que no sale del teléfono: en iOS `…ThisDeviceOnly` y en Android sin respaldo automático. En el navegador no se vende sin señal, porque allí no hay cifrado real.
    - El cajero ve «Recibo P-…» y el aviso «su factura sale sola cuando vuelva la señal».
 2. **Envío.** Un sincronizador, en la composición de la app, manda las ventas en el orden en que se cobraron:
    - Al abrir la app, al cambiar la sesión y con esperas crecientes mientras haya pendientes.
@@ -64,19 +65,20 @@ Se elige la **9, de la cola**. Toma la base de la 2, suma el catálogo guardado 
    - Si el cuaderno guardado no se puede leer, no se escribe uno vacío encima: no se vende sin señal y se avisa.
 3. **En la API.** `POST /ventas` acepta `sinConexion: { dispositivo, secuencia, vendidaEn }`:
    - El número fiscal y la hora de emisión son **los del momento en que llega** (cumple FAD09e). No cambian ni el disparador de ±10 minutos ni la firma.
-   - `vendidaEn` es **declarada**: se rechaza si viene del futuro (más de 5 minutos) o si tiene más de 30 días. Nunca es fecha fiscal.
+   - `vendidaEn` es **declarada** y nunca es fecha fiscal. Si es imposible (del futuro más allá de 5 minutos, o de hace más de 30 días, como un reloj que volvió a 1970), la venta se factura igual y se guarda sin hora («hora dudosa»). Rechazarla dejaría la venta sin factura para siempre. Una fecha que no existe (31 de noviembre) da 400.
    - Lo que dijo el celular se guarda en `conta.ventas_sin_conexion` (migración 0015), en la misma transacción que la venta:
-     - Tiene RLS y `conta_api` solo puede SELECT e INSERT, sin escribir `recibida_en`.
-     - `UNIQUE (empresa_id, dispositivo, secuencia)`: dos ventas no pueden ser el mismo recibo (409 `venta.provisional-en-uso`, y el número fiscal se devuelve).
-     - Un disparador exige que la venta se esté emitiendo ahora y repite los límites de la hora.
-4. **Idempotencia.** `sinConexion` **no entra en la huella**. Si la petición con señal llegó y solo se perdió la respuesta, el reenvío desde el cuaderno es el mismo pedido y la API devuelve la misma venta. En ese caso intenta enlazar el provisional, sin cambiar la venta.
-5. **Catálogo sin señal.** La búsqueda vacía que responde la API se recuerda cifrada por negocio, hasta 500 productos. Sin señal, se busca en ella. El precio solo se muestra: la API cobra el del catálogo.
+     - Tiene RLS y `conta_api` solo puede SELECT e INSERT, sin escribir `usuario_id` ni `recibida_en`.
+     - La serie es de **quien cobró**: el disparador copia `usuario_id` de la venta, y la llave es `UNIQUE (empresa_id, usuario_id, dispositivo, secuencia)`. Otra persona con el mismo dispositivo arma su propia serie: no puede ocupar ni tapar los números de nadie (hallazgo A1 del ataque).
+     - Si el número ya es de otra venta de la misma serie (un cuaderno copiado), la venta **se factura igual** y sale sin provisional: facturar lo cobrado pesa más que el enlace.
+     - Un disparador exige que la venta se emita ahora, o a menos de 5 minutos de la hora que dice el celular, y repite los límites de la hora.
+4. **Idempotencia.** `sinConexion` **no entra en la huella**. Si la petición con señal llegó y solo se perdió la respuesta, el reenvío desde el cuaderno es el mismo pedido y la API devuelve la misma venta. En ese caso enlaza el provisional sin cambiar la venta, solo si quien reenvía es quien la cobró.
+5. **Catálogo y negocio sin señal.** Cada búsqueda con señal suma lo encontrado a lo recordado, cifrado por negocio, hasta 500 productos. Sin señal, se busca en ello. El precio solo se muestra: la API cobra el del catálogo. Las empresas de cada persona también se recuerdan, para que la app abierta sin señal llegue a «Vender».
 6. **Respuesta.** `GET /ventas/:id` y `POST /ventas` devuelven `provisional`, para enlazar el recibo con la factura.
 7. **Trazabilidad para el dueño** (pedida por Inge el 2026-12-03). `GET /ventas-sin-conexion`, solo con el permiso de ver informes (dueño y contador), devuelve:
-   - la serie de cada celular: cuántos recibos llegaron, el más alto y cuáles faltan (los primeros 50 y el total);
-   - los 100 recibos más recientes, cada uno con su factura, la hora que dijo el celular y la hora de llegada.
+   - la serie de cada persona en cada celular (las 50 más recientes), con quién cobró (celular enmascarado), cuántos recibos llegaron, el más alto, cuáles faltan (los primeros 50 y el total) y cuáles llegaron fuera de orden;
+   - los 100 recibos más recientes, cada uno con su factura, quién lo cobró, la hora que dijo el celular (o «dudosa») y la hora de llegada.
 
-   En la app es la pantalla «Ventas sin internet», en el inicio del negocio. Un recibo que falta es una venta que sigue en un celular sin señal o que se borró del teléfono.
+   En la app es la pantalla «Ventas sin internet», en el inicio del negocio. Un recibo que falta es una venta que sigue en un celular sin señal o que se borró del teléfono. Uno fuera de orden es una venta que estuvo atascada o una puesta para tapar un salto.
 
 ## Descartes relevantes
 
@@ -101,12 +103,15 @@ Se elige la **9, de la cola**. Toma la base de la 2, suma el catálogo guardado 
 **Se pierde, como riesgo aceptado por Inge (pendiente de validación con un contador):**
 
 - La factura nace cuando vuelve la señal, no en el momento de la venta. Si la desconexión cruza la medianoche o el fin de mes, la factura cae en otro día o en otro periodo de IVA. El art. 615 del ET pide expedir la factura en la operación; para la falla propia, la norma prevé la contingencia (3).
-- Si el celular se pierde o la app se borra antes de volver la señal, esas ventas se pierden. El aviso «N ventas guardadas sin internet» lo hace visible.
+- Si el celular se pierde o la app se borra antes de volver la señal, esas ventas se pierden. El aviso «N ventas guardadas sin internet» y el salto en «Ventas sin internet» lo hacen visible.
+- Solo la persona que cobró manda sus ventas. Si no vuelve a entrar en ese celular, quedan esperando (hallazgo B7, aceptado).
 - El cliente se lleva un recibo provisional; la factura le llega después (correo de HU-06.08 si tiene correo).
 
 **Para después:**
 
 - Cuando exista el cambio de precio, la venta en espera debe respetar el precio cobrado.
+- Bajar el catálogo completo para vender sin señal necesita paginar `GET /productos` (hallazgo B4, mitigado sumando cada búsqueda).
+- Una hora del celular más confiable (última hora del servidor más el tiempo monotónico del sistema).
 - Cuando exista el inventario (EP-11), descontará al llegar.
 
 **Para revertir:** sin `sinConexion` la API se comporta como antes, y la tabla nueva solo se lee para mostrar el provisional. En la app, basta con no pasar el sincronizador a «Vender».
