@@ -13,6 +13,7 @@ VentaEmitida ventaDeJson(Object? datos) {
     mensaje: d['mensaje'] as String,
     documento: _documentoDe(d['documento']),
     motivos: [for (final m in (d['motivos'] as List?) ?? const []) m as String],
+    provisional: d['provisional'] as String?,
   );
 }
 
@@ -25,7 +26,16 @@ Map<String, Object?> jsonDePedido(PedidoDeVenta pedido) => {
   'compradorId': pedido.comprador?.id,
   'medioDePago': pedido.medioDePago.valor,
   'documento': pedido.conFactura ? 'factura' : 'automatico',
+  // HU-06.05: solo si se cobró sin internet. La hora del celular es informativa; la factura sale con la de la API.
+  if (pedido.sinConexion case final s?)
+    'sinConexion': {'dispositivo': s.dispositivo, 'secuencia': s.secuencia, 'vendidaEn': _horaIso(s.vendidaEn)},
 };
+
+/// «2026-12-03T15:04:05.000Z»: lo que acepta la API (milisegundos, nunca microsegundos).
+String _horaIso(DateTime hora) {
+  final u = hora.toUtc();
+  return DateTime.utc(u.year, u.month, u.day, u.hour, u.minute, u.second, u.millisecond).toIso8601String();
+}
 
 /// Lee una fila de «Mis ventas». Igual que la venta: un estado desconocido es un error de formato.
 VentaReciente ventaRecienteDeJson(Object? datos) {

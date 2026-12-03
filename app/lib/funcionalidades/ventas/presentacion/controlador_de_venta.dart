@@ -2,18 +2,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../nucleo/id_nuevo.dart';
 import '../dominio/ventas.dart';
+import 'resultado_de_la_venta.dart';
+
+/// HU-06.05: guarda en el celular una venta que no pudo salir por falta de señal. null si no se pudo guardar.
+typedef GuardarSinSenal = Future<VentaEnEspera?> Function(String empresaId, PedidoDeVenta pedido);
 
 /// La venta en curso (HU-06.01): el carrito, cómo paga y a quién. Lo comparten «Vender» y «Cobrar».
 /// El id del pedido se conserva mientras el pedido no cambie: si el envío falla y se vuelve a tocar «Confirmar»,
 /// la API reconoce el mismo pedido y no crea otra venta ni gasta otro número.
 class ControladorDeVenta extends ChangeNotifier {
-  ControladorDeVenta(this._repositorio, this.empresaId, {this._nuevoId = idNuevo}) {
+  ControladorDeVenta(this._repositorio, this.empresaId, {this._nuevoId = idNuevo, this._guardarSinSenal}) {
     _id = _nuevoId();
   }
 
   final RepositorioDeVentas _repositorio;
   final String empresaId;
   final String Function() _nuevoId;
+  final GuardarSinSenal? _guardarSinSenal;
   late String _id;
 
   Carrito carrito = const Carrito();
@@ -37,8 +42,8 @@ class ControladorDeVenta extends ChangeNotifier {
 
   void pedirFactura(bool pide) => _cambiarPedido(() => pideFactura = pide);
 
-  /// Toque 3. Devuelve la venta guardada, o null con el aviso para la persona.
-  Future<VentaEmitida?> confirmar() async {
+  /// Toque 3. Devuelve la venta guardada (en la API o, sin señal, en el celular), o null con el aviso para la persona.
+  Future<ResultadoDeLaVenta?> confirmar() async {
     if (enviando || carrito.vacio) return null;
     enviando = true;
     aviso = null;
@@ -51,13 +56,26 @@ class ControladorDeVenta extends ChangeNotifier {
       pideFactura: pideFactura,
     );
     final respuesta = await _repositorio.registrar(empresaId, pedido);
-    enviando = false;
     switch (respuesta) {
       case Exito(:final valor):
+        enviando = false;
         _empezarOtra();
         notifyListeners();
-        return valor;
+        return VentaRegistrada(valor);
+      case Rechazo(codigo: Rechazo.sinConexion) when _guardarSinSenal != null:
+        // Mismo id: si la petición sí llegó y solo se perdió la respuesta, la API devolverá la misma venta.
+        final enEspera = await _guardarSinSenal(empresaId, pedido);
+        enviando = false;
+        if (enEspera == null) {
+          aviso = 'No hay señal y no pudimos guardar la venta en el celular. No la entregues como vendida.';
+          notifyListeners();
+          return null;
+        }
+        _empezarOtra();
+        notifyListeners();
+        return VentaGuardadaSinSenal(enEspera);
       case Rechazo(:final codigo, :final mensaje):
+        enviando = false;
         // Ese id ya es de otra venta (no debería pasar): el siguiente intento va con uno nuevo.
         if (codigo == 'venta.id-en-uso') _id = _nuevoId();
         aviso = mensaje;

@@ -21,6 +21,7 @@ import 'funcionalidades/ventas/dominio/ventas.dart';
 import 'funcionalidades/ventas/presentacion/cola_de_comprobantes.dart';
 import 'funcionalidades/ventas/presentacion/pantalla_mis_ventas.dart';
 import 'funcionalidades/ventas/presentacion/pantalla_vender.dart';
+import 'funcionalidades/ventas/presentacion/sincronizador_de_ventas.dart';
 import 'funcionalidades/verificacion/dominio/verificacion.dart';
 import 'funcionalidades/verificacion/presentacion/puerta_de_verificacion.dart';
 import 'nucleo/tema/tema_conta.dart';
@@ -38,6 +39,8 @@ class ContaApp extends StatelessWidget {
     required this.ventas,
     required this.notas,
     required this.comprobantes,
+    this.sinConexion,
+    this.articulosRecordados,
     required this.verificacion,
     required this.configuracionDian,
     required this.repositorioSalud,
@@ -55,6 +58,10 @@ class ContaApp extends StatelessWidget {
 
   /// Cola para compartir facturas (HU-06.08): una para toda la app, así sigue aunque se cambie de pantalla.
   final ColaDeComprobantes comprobantes;
+
+  /// HU-06.05: vender sin señal. Sin ellos (pruebas, web sin almacén), sin señal no se vende.
+  final SincronizadorDeVentas? sinConexion;
+  final RecuerdoDeArticulos? articulosRecordados;
   final RepositorioDeVerificacion verificacion;
   final RepositorioDeConfiguracionDian configuracionDian;
   final RepositorioSalud repositorioSalud;
@@ -109,9 +116,10 @@ class ContaApp extends StatelessWidget {
                         builder: (_) => PantallaVender(
                           repositorio: ventas,
                           empresaId: empresa.id,
-                          buscarArticulos: (texto) => _articulosParaVender(empresa.id, texto),
+                          buscarArticulos: _buscarParaVender(empresa.id),
                           elegirComprador: (c) => _elegirComprador(c, empresa.id),
                           cola: comprobantes,
+                          sincronizador: sinConexion,
                         ),
                       ),
                     )
@@ -189,6 +197,13 @@ class ContaApp extends StatelessWidget {
     // El consumidor final no tiene id: la venta va sin comprador, que es lo mismo.
     final id = elegido?.id;
     return elegido == null || id == null ? null : CompradorDeLaVenta(id: id, nombre: elegido.nombre);
+  }
+
+  /// HU-06.05: con el recuerdo, la búsqueda sigue funcionando sin señal con los productos que se vieron por última vez.
+  BuscarArticulos _buscarParaVender(String empresaId) {
+    Future<Respuesta<List<ArticuloEnVenta>>> buscar(String texto) => _articulosParaVender(empresaId, texto);
+    final recuerdo = articulosRecordados;
+    return recuerdo == null ? buscar : conRecuerdo(buscar, recuerdo, empresaId);
   }
 
   /// La venta muestra los productos del catálogo con su precio con IVA; cobra el que tenga la API.

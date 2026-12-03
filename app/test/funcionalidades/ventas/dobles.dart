@@ -29,8 +29,12 @@ class RepositorioDeVentasFalso implements RepositorioDeVentas {
   final _porId = <String, VentaEmitida>{};
   var _consecutivo = 990000000;
 
+  /// HU-06.05: modo avión. Las peticiones no llegan a la API.
+  bool sinSenal = false;
+
   @override
   Future<Respuesta<VentaEmitida>> registrar(String empresaId, PedidoDeVenta pedido) async {
+    if (sinSenal) return const Rechazo(Rechazo.sinConexion, 'Sin conexión con el servidor.');
     pedidos.add(pedido);
     if (rechazoAlRegistrar case final rechazo?) {
       rechazoAlRegistrar = null;
@@ -47,6 +51,7 @@ class RepositorioDeVentasFalso implements RepositorioDeVentas {
         iva: '0.00',
         estado: EstadoDeLaVenta.pendiente,
         mensaje: 'Guardada. Se está enviando a la DIAN.',
+        provisional: pedido.sinConexion?.provisional,
       ),
     );
   }
@@ -113,4 +118,25 @@ Future<Respuesta<List<ArticuloEnVenta>>> buscarFijo(String texto) async =>
 /// Una cola cuyas esperas nunca terminan: deja ver el aviso de «en cola».
 class ColaSinFin extends ColaDeComprobantes {
   ColaSinFin(RepositorioDeVentas api) : super(api, CompartidorFalso(), esperar: (_) => Completer<void>().future);
+}
+
+/// HU-06.05: el almacén cifrado del teléfono, en memoria. `ilegible` simula un cuaderno guardado que no se puede leer.
+class AlmacenDelCuadernoEnMemoria implements AlmacenDelCuaderno {
+  CuadernoSinConexion? guardado;
+  bool ilegible = false;
+  bool fallaAlGuardar = false;
+  int escrituras = 0;
+
+  @override
+  Future<CuadernoSinConexion?> leer() async {
+    if (ilegible) throw const FormatException('ilegible');
+    return guardado;
+  }
+
+  @override
+  Future<void> guardar(CuadernoSinConexion cuaderno) async {
+    if (fallaAlGuardar) throw StateError('almacén lleno');
+    escrituras++;
+    guardado = cuaderno;
+  }
 }
