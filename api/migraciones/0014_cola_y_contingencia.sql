@@ -3,14 +3,19 @@
 --    sostiene la máquina de estados del dominio aunque la API falle:
 --      * un envío nace pendiente, sin intentos ni respuesta, y su hora de creación la pone la base;
 --      * aceptado, rechazado y fallido son finales: no cambian más;
---      * no se vuelve a pendiente, los contadores no bajan y el ZipKey no cambia una vez puesto;
+--      * no se vuelve a pendiente, los contadores suben de a uno y el ZipKey (no vacío) no cambia una vez puesto;
+--      * un envío abierto siempre tiene su próximo intento, a más tardar en 2 horas, y su trabajo en la cola
+--        solo se borra cuando terminó (hallazgos M1 y B4 de la prueba de ataque);
 --      * aceptado exige respuesta válida con código 00 y ZipKey; rechazado exige respuesta;
 --      * aceptado y rechazado exigen, al confirmar, el intento que lo dice con el mismo número;
 --      * fallido solo llega cuando se agotó el tiempo de reintentos (7 días; se deja margen de un día).
 -- 2. Alertas de contingencia: una por envío y nivel, con RLS, que el procesador levanta cuando el documento se acerca
 --    al plazo legal (48 horas) o lo pasa sin llegar a la DIAN. Las lee el aviso a soporte y el endpoint interno.
 
--- 1. Envíos: nacimiento y transiciones.
+-- 1. Envíos: nacimiento y transiciones. Antes, los abiertos sin próxima hora (HU-02.03 lo permitía) quedan para ya.
+UPDATE conta.envios_dian SET proximo_intento_en = now()
+ WHERE estado IN ('pendiente', 'en-validacion') AND proximo_intento_en IS NULL;
+--> statement-breakpoint
 CREATE FUNCTION conta_sistema.envio_nace_pendiente() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW.estado <> 'pendiente' OR NEW.intentos <> 0 OR NEW.fallas_seguidas <> 0 OR NEW.consultas <> 0
@@ -32,8 +37,18 @@ BEGIN
   IF NEW.intentos < OLD.intentos OR NEW.consultas < OLD.consultas THEN
     RAISE EXCEPTION 'Los intentos de un envío no bajan' USING ERRCODE = 'check_violation';
   END IF;
+  IF NEW.intentos > OLD.intentos + 1 OR NEW.consultas > OLD.consultas + 1 THEN
+    RAISE EXCEPTION 'Los intentos de un envío suben de a uno' USING ERRCODE = 'check_violation';
+  END IF;
   IF OLD.zip_key IS NOT NULL AND NEW.zip_key IS DISTINCT FROM OLD.zip_key THEN
     RAISE EXCEPTION 'El ZipKey de un envío no cambia' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.zip_key IS NOT NULL AND btrim(NEW.zip_key) = '' THEN
+    RAISE EXCEPTION 'El ZipKey no puede ir vacío' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.estado IN ('pendiente', 'en-validacion')
+     AND (NEW.proximo_intento_en IS NULL OR NEW.proximo_intento_en > now() + interval '2 hours') THEN
+    RAISE EXCEPTION 'Un envío abierto tiene su próximo intento en menos de 2 horas' USING ERRCODE = 'check_violation';
   END IF;
   IF NEW.estado = 'pendiente' AND OLD.estado <> 'pendiente' THEN
     RAISE EXCEPTION 'Un envío no vuelve a pendiente' USING ERRCODE = 'check_violation';
@@ -77,6 +92,33 @@ CREATE CONSTRAINT TRIGGER final_con_su_intento AFTER UPDATE OF estado ON conta.e
   DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW WHEN (NEW.estado IN ('aceptado', 'rechazado') AND OLD.estado IS DISTINCT FROM NEW.estado)
   EXECUTE FUNCTION conta_sistema.final_con_su_intento();
+--> statement-breakpoint
+
+-- La cola de la API (sin RLS, solo ids): conta_api no la vacía ni la aplaza (hallazgo M1). Un trabajo vence a más
+-- tardar en 2 horas y solo se borra el de un envío terminado de la empresa de la transacción. El dueño de la base sí.
+CREATE FUNCTION conta_sistema.cola_de_envios_cuidada() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF current_user <> 'conta_api' THEN
+    RETURN COALESCE(NEW, OLD);
+  END IF;
+  IF TG_OP = 'DELETE' THEN
+    IF NOT EXISTS (SELECT 1 FROM conta.envios_dian e
+                    WHERE e.empresa_id = OLD.empresa_id AND e.id = OLD.envio_id
+                      AND e.estado IN ('aceptado', 'rechazado', 'fallido')) THEN
+      RAISE EXCEPTION 'Solo sale de la cola el trabajo de un envío terminado' USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF NEW.ejecutar_en > now() + interval '2 hours' THEN
+    RAISE EXCEPTION 'Un trabajo de la cola vence en menos de 2 horas' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER cola_de_envios_cuidada BEFORE INSERT OR UPDATE OR DELETE ON conta_sistema.cola_envios_dian
+  FOR EACH ROW EXECUTE FUNCTION conta_sistema.cola_de_envios_cuidada();
+--> statement-breakpoint
+CREATE INDEX envios_dian_abiertos ON conta.envios_dian (creado_en) WHERE estado IN ('pendiente', 'en-validacion');
 --> statement-breakpoint
 
 -- 2. Alertas de contingencia.
@@ -141,8 +183,15 @@ BEGIN
   IF OLD.avisada_en IS NOT NULL THEN
     RAISE EXCEPTION 'La alerta ya se avisó' USING ERRCODE = 'check_violation';
   END IF;
-  IF NEW.intentos_de_aviso < OLD.intentos_de_aviso THEN
-    RAISE EXCEPTION 'Los intentos de aviso no bajan' USING ERRCODE = 'check_violation';
+  IF NEW.intentos_de_aviso < OLD.intentos_de_aviso OR NEW.intentos_de_aviso > OLD.intentos_de_aviso + 1 THEN
+    RAISE EXCEPTION 'Los intentos de aviso suben de a uno' USING ERRCODE = 'check_violation';
+  END IF;
+  -- Hallazgo M1: la hora del aviso la pone la base y el siguiente aviso no se aplaza más de 7 horas.
+  IF NEW.avisada_en IS NOT NULL THEN
+    NEW.avisada_en := now();
+  END IF;
+  IF NEW.proximo_aviso_en > now() + interval '7 hours' THEN
+    RAISE EXCEPTION 'El siguiente aviso no se aplaza más de 7 horas' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END $$;
@@ -163,6 +212,29 @@ $$;
 REVOKE ALL ON FUNCTION conta_sistema.alertas_por_avisar(integer) FROM PUBLIC;
 --> statement-breakpoint
 GRANT EXECUTE ON FUNCTION conta_sistema.alertas_por_avisar(integer) TO conta_api;
+--> statement-breakpoint
+-- Hallazgo M1: los envíos abiertos que nadie atiende, de todas las empresas, sin depender de la cola: los que no
+-- tienen trabajo, o los que pasaron 24 o 48 horas sin la alerta de su nivel. Solo ids; cada uno se atiende después en
+-- la transacción de su empresa.
+CREATE FUNCTION conta_sistema.envios_desatendidos(p_limite integer)
+  RETURNS TABLE (empresa_id uuid, envio_id uuid, sin_trabajo boolean)
+  LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT e.empresa_id, e.id, c.envio_id IS NULL
+    FROM conta.envios_dian e
+    LEFT JOIN conta_sistema.cola_envios_dian c ON c.empresa_id = e.empresa_id AND c.envio_id = e.id
+   WHERE e.estado IN ('pendiente', 'en-validacion')
+     AND (c.envio_id IS NULL
+          OR (e.creado_en <= now() - interval '24 hours' AND NOT EXISTS (
+                SELECT 1 FROM conta.alertas_de_contingencia a
+                 WHERE a.empresa_id = e.empresa_id AND a.envio_id = e.id
+                   AND a.nivel = CASE WHEN e.creado_en <= now() - interval '48 hours' THEN 'vencido' ELSE 'por-vencer' END)))
+   ORDER BY e.creado_en
+   LIMIT least(greatest(p_limite, 0), 50)
+$$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION conta_sistema.envios_desatendidos(integer) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION conta_sistema.envios_desatendidos(integer) TO conta_api;
 --> statement-breakpoint
 -- Las alertas recientes de todas las empresas para el endpoint interno: ids, nivel y horas, sin datos de negocio.
 CREATE FUNCTION conta_sistema.alertas_recientes(p_limite integer)

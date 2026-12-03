@@ -24,12 +24,10 @@ export class DespertadorEnProceso implements Despertador {
   programar(cuando: Date): void {
     const hora = cuando.getTime();
     if (this.horaProgramada !== undefined && this.horaProgramada <= hora) {
-      if (hora > this.horaProgramada && this.pendientes.size < MAXIMO_DE_HORAS_PENDIENTES) this.pendientes.add(hora);
+      if (hora > this.horaProgramada) this.recordar(hora);
       return;
     }
-    if (this.horaProgramada !== undefined && this.pendientes.size < MAXIMO_DE_HORAS_PENDIENTES) {
-      this.pendientes.add(this.horaProgramada);
-    }
+    if (this.horaProgramada !== undefined) this.recordar(this.horaProgramada);
     this.armar(hora);
   }
 
@@ -48,9 +46,14 @@ export class DespertadorEnProceso implements Despertador {
   }
 
   private async sonar(): Promise<void> {
+    const hora = this.horaProgramada ?? this.ahora();
     this.temporizador = undefined;
     this.horaProgramada = undefined;
-    if (this.procesando) return;
+    if (this.procesando) {
+      // Hallazgo B3: sonó mientras procesaba otro lote. Lo que venció ahora quizá no entró en ese lote: se repite al terminar.
+      this.recordar(hora);
+      return;
+    }
     this.procesando = true;
     let lleno = false;
     try {
@@ -60,14 +63,30 @@ export class DespertadorEnProceso implements Despertador {
     } finally {
       this.procesando = false;
     }
-    if (lleno) this.programar(new Date(this.ahora()));
-    this.armarSiguientePendiente();
+    this.armarSiguientePendiente(lleno);
   }
 
-  /** Lo vencido mientras sonaba ya lo tomó el lote; arma la próxima hora que quede. */
-  private armarSiguientePendiente(): void {
+  private recordar(hora: number): void {
+    if (this.pendientes.size < MAXIMO_DE_HORAS_PENDIENTES) this.pendientes.add(hora);
+  }
+
+  /**
+   * Tras un lote: si vino lleno, o alguna hora pedida venció mientras procesaba (pudo quedar fuera del lote), vuelve a
+   * sonar una vez enseguida; si no, arma la próxima hora pendiente.
+   */
+  private armarSiguientePendiente(lleno: boolean): void {
     const ahora = this.ahora();
-    for (const hora of this.pendientes) if (hora <= ahora) this.pendientes.delete(hora);
+    let vencio = false;
+    for (const hora of this.pendientes) {
+      if (hora <= ahora) {
+        this.pendientes.delete(hora);
+        vencio = true;
+      }
+    }
+    if (lleno || vencio) {
+      this.programar(new Date(ahora));
+      return;
+    }
     if (this.pendientes.size === 0) return;
     const proxima = Math.min(...this.pendientes);
     this.pendientes.delete(proxima);

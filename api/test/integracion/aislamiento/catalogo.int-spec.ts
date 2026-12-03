@@ -212,6 +212,7 @@ describe('catálogo de aislamiento multiempresa (integración)', () => {
 const SOLO_IDS: Readonly<Record<string, string>> = {
   'conta_sistema.correos_vencidos': 'TABLE(empresa_id uuid, venta_id uuid)',
   'conta_sistema.alertas_por_avisar': 'TABLE(empresa_id uuid, envio_id uuid, nivel text)',
+  'conta_sistema.envios_desatendidos': 'TABLE(empresa_id uuid, envio_id uuid, sin_trabajo boolean)',
   'conta_sistema.alertas_recientes':
     'TABLE(empresa_id uuid, envio_id uuid, nivel text, vence_en timestamp with time zone, creada_en timestamp with time zone, avisada_en timestamp with time zone, resuelta boolean)',
 };

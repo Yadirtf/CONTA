@@ -1,4 +1,4 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, lte, sql } from 'drizzle-orm';
 import type { Ejecutor } from '../../../../../compartido/infraestructura/persistencia/base-de-datos.js';
 import type { AlertaGuardada, RepositorioDeAvisos } from '../../../aplicacion/puertos/avisos-de-alertas.js';
 import type { NivelDeAlerta } from '../../../aplicacion/puertos/registro-de-alertas.js';
@@ -9,21 +9,15 @@ import { alertasDeContingencia as alertas } from './tabla-alertas.js';
 export class AvisosDeAlertasPostgres implements RepositorioDeAvisos {
   constructor(private readonly ejecutor: Ejecutor) {}
 
-  async buscar(envioId: string, nivel: NivelDeAlerta): Promise<AlertaGuardada | null> {
-    const [fila] = await this.ejecutor
-      .select({
-        numeroDelDocumento: enviosDian.numero,
-        venceEn: alertas.venceEn,
-        avisadaEn: alertas.avisadaEn,
-        intentosDeAviso: alertas.intentosDeAviso,
-      })
-      .from(alertas)
-      .innerJoin(enviosDian, and(eq(enviosDian.empresaId, alertas.empresaId), eq(enviosDian.id, alertas.envioId)))
-      .where(this.de(envioId, nivel))
-      .limit(1);
-    if (!fila) return null;
-    const { avisadaEn, ...resto } = fila;
-    return { ...resto, avisada: avisadaEn !== null };
+  async reservar(envioId: string, nivel: NivelDeAlerta, hasta: Date): Promise<AlertaGuardada | null> {
+    const [tomada] = await this.ejecutor
+      .update(alertas)
+      .set({ proximoAvisoEn: hasta })
+      .where(and(this.de(envioId, nivel), isNull(alertas.avisadaEn), lte(alertas.proximoAvisoEn, sql`now()`)))
+      .returning({ venceEn: alertas.venceEn, intentosDeAviso: alertas.intentosDeAviso });
+    if (!tomada) return null;
+    const [envio] = await this.ejecutor.select({ numero: enviosDian.numero }).from(enviosDian).where(eq(enviosDian.id, envioId)).limit(1);
+    return envio ? { ...tomada, numeroDelDocumento: envio.numero } : null;
   }
 
   async marcarAvisada(envioId: string, nivel: NivelDeAlerta, ahora: Date): Promise<boolean> {

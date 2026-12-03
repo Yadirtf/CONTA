@@ -162,9 +162,11 @@ Decisión en [ADR-0019](../../../../Docs/decisiones/0019-reintentos-por-tiempo-y
 | `dominio/envio-dian/` | `politica-de-reintentos.ts`, `plazo-de-contingencia.ts` | Esperas, tiempo máximo de reintentos (7 días) y niveles del plazo legal (48 h, aviso 24 h antes). Puros. |
 | `aplicacion/envio/` | `alerta-de-contingencia.ts` | Tras cada intento, levanta la alerta del nivel que toca, en la misma transacción. |
 | `aplicacion/alertas/` | `correo-de-alerta.ts` | El correo a soporte: número del documento, empresa (id) y horas en Colombia; sin montos ni datos del comprador. |
-| `aplicacion/comandos/` | `avisar-alerta-de-contingencia.ts`, `avisar-alertas-pendientes.ts` | Avisa una alerta (correo fuera de la transacción, con reintentos) y el lote de todas las empresas. |
+| `aplicacion/comandos/` | `avisar-alerta-de-contingencia.ts`, `avisar-alertas-pendientes.ts` | Reserva y avisa una alerta (correo fuera de la transacción, con reintentos) y el lote de todas las empresas. |
+| | `atender-envios-desatendidos.ts` | Sin depender de la cola: levanta la alerta que falte y vuelve a encolar el envío que perdió su trabajo. |
 | `aplicacion/consultas/` | `listar-alertas-recientes.ts` | Las alertas recientes para soporte. |
 | `aplicacion/puertos/` | `registro-de-alertas.ts`, `avisos-de-alertas.ts` | Puertos de las alertas. |
+| `infraestructura/persistencia/` | `envios-desatendidos-postgres.ts` | Lee los envíos desatendidos con una función que solo devuelve ids. |
 | `infraestructura/persistencia/alertas/` | `registro-de-alertas-postgres.ts`, `avisos-de-alertas-postgres.ts`, `alertas-de-todas-las-empresas-postgres.ts` | Tabla con RLS; lectura de todas las empresas solo por funciones que devuelven ids y horas. |
 | `infraestructura/correo/` | `configuracion-de-alertas.ts` | `CORREO_DE_ALERTAS`. |
 | `presentacion/http/` | `alertas-internas.controller.ts` | `GET /interno/alertas` con el token interno, fuera de OpenAPI. |

@@ -17,13 +17,16 @@ export interface FuenteDeAlertasPorAvisar {
 export interface AlertaGuardada {
   readonly numeroDelDocumento: string;
   readonly venceEn: Date;
-  readonly avisada: boolean;
   readonly intentosDeAviso: number;
 }
 
 /** El aviso de las alertas dentro de la transacción de la empresa. */
 export interface RepositorioDeAvisos {
-  buscar(envioId: string, nivel: NivelDeAlerta): Promise<AlertaGuardada | null>;
+  /**
+   * Toma la alerta hasta `hasta` si sigue sin avisar y ya le toca: dos procesadores a la vez no la avisan dos veces
+   * (hallazgo B2). null si no le toca, ya se avisó u otro la tomó.
+   */
+  reservar(envioId: string, nivel: NivelDeAlerta, hasta: Date): Promise<AlertaGuardada | null>;
   /** Marca la alerta avisada si nadie lo hizo antes; false si otro procesador ya la avisó. */
   marcarAvisada(envioId: string, nivel: NivelDeAlerta, ahora: Date): Promise<boolean>;
   /** El correo no salió: suma el intento y deja el siguiente para `proximo`. */

@@ -51,13 +51,15 @@ export class ProcesarEnvioDian {
       const ahora = this.reloj.ahora();
       const hayCorreo = envio.estado === 'aceptado' && (await avisos.documentoAceptado(envio.id, ahora));
       const hayMasTrabajo = (await levantarAlertaSiToca(envio, alertas, ahora)) || hayCorreo;
+      const horas = hayMasTrabajo ? [ahora] : [];
       if (esEstadoFinal(envio.estado) || !envio.proximoIntentoEn) {
         await cola.completar(trabajo);
-        return hayMasTrabajo ? ahora : null;
+        return horas;
       }
       await cola.encolar(trabajo, envio.proximoIntentoEn);
-      return hayMasTrabajo ? ahora : envio.proximoIntentoEn;
+      return [...horas, envio.proximoIntentoEn];
     });
-    if (siguiente) this.despertador.programar(siguiente);
+    // El aviso (si hay) va ya; el reintento, a su hora. El despertador recuerda las dos (hallazgo B3).
+    for (const hora of siguiente ?? []) this.despertador.programar(hora);
   }
 }

@@ -5,6 +5,7 @@ import { BaseDeDatos } from '../../compartido/infraestructura/persistencia/base-
 import { UnidadDeTrabajoPostgres } from '../../compartido/infraestructura/persistencia/unidad-de-trabajo-postgres.js';
 import { CompletarEmisionesPendientes, LOTE_DE_EMISIONES } from './aplicacion/comandos/completar-emisiones-pendientes.js';
 import { CompletarNotasPendientes, LOTE_DE_NOTAS } from './aplicacion/comandos/completar-notas-pendientes.js';
+import { AtenderEnviosDesatendidos, LOTE_DE_DESATENDIDOS } from './aplicacion/comandos/atender-envios-desatendidos.js';
 import { AvisarAlertasPendientes, LOTE_DE_AVISOS } from './aplicacion/comandos/avisar-alertas-pendientes.js';
 import { EnviarCorreosPendientes, LOTE_DE_CORREOS } from './aplicacion/comandos/enviar-correos-pendientes.js';
 import { ProcesarEnvioDian } from './aplicacion/comandos/procesar-envio-dian.js';
@@ -16,6 +17,7 @@ import {
   type Despertador,
   type FuenteDeTrabajosVencidos,
 } from './aplicacion/puertos/cola-de-trabajos.js';
+import { FUENTE_DE_ENVIOS_DESATENDIDOS, type FuenteDeEnviosDesatendidos } from './aplicacion/puertos/envios-desatendidos.js';
 import { PROVEEDOR_DE_ACCESO_DIAN, type ProveedorDeAccesoDian } from './aplicacion/puertos/proveedor-de-acceso-dian.js';
 import type { RepositoriosDeEnvio } from './aplicacion/puertos/repositorios-de-envio.js';
 import { SERVICIO_WEB_DIAN, type ServicioWebDian } from './aplicacion/puertos/servicio-web-dian.js';
@@ -26,6 +28,7 @@ import { avisosDeAceptacionPostgres } from './infraestructura/persistencia/corre
 import { ColaDeTrabajosPostgres } from './infraestructura/persistencia/cola-de-trabajos-postgres.js';
 import { RegistroDeIntentosPostgres } from './infraestructura/persistencia/registro-de-intentos-postgres.js';
 import { RepositorioDeEnviosPostgres } from './infraestructura/persistencia/repositorio-de-envios-postgres.js';
+import { EnviosDesatendidosPostgres } from './infraestructura/persistencia/envios-desatendidos-postgres.js';
 import { TrabajosVencidosPostgres } from './infraestructura/persistencia/trabajos-vencidos-postgres.js';
 
 // Composición del envío a la DIAN (HU-02.03, ADR-0008): une los puertos con sus adaptadores.
@@ -63,6 +66,8 @@ export const PROVEEDORES_DE_ENVIO_DIAN: Provider[] = [
         const emisiones = await modulo.get(CompletarEmisionesPendientes).ejecutar();
         // Y las notas sin firmar (HU-06.03), que también dejan envíos nuevos.
         const notas = await modulo.get(CompletarNotasPendientes).ejecutar();
+        // HU-06.04: los envíos abiertos que nadie atiende recuperan su trabajo y su alerta antes del lote.
+        const desatendidos = await modulo.get(AtenderEnviosDesatendidos).ejecutar();
         const { tomados } = await modulo.get(ProcesarTrabajosVencidos).ejecutar();
         // Al final los correos de las facturas que la DIAN aceptó (HU-06.08).
         const correos = await modulo.get(EnviarCorreosPendientes).ejecutar();
@@ -73,6 +78,7 @@ export const PROVEEDORES_DE_ENVIO_DIAN: Provider[] = [
         const avisosAvanzados = avisos.tomados - avisos.conError;
         return {
           lleno: tomados >= LOTE_POR_DEFECTO || emisiones.tomados >= LOTE_DE_EMISIONES ||
+            desatendidos.tomados - desatendidos.conError >= LOTE_DE_DESATENDIDOS ||
             notas.tomados >= LOTE_DE_NOTAS || correosAvanzados >= LOTE_DE_CORREOS || avisosAvanzados >= LOTE_DE_AVISOS,
         };
       }),
@@ -94,6 +100,17 @@ export const PROVEEDORES_DE_ENVIO_DIAN: Provider[] = [
       despertador: Despertador,
     ) => new ProcesarEnvioDian(uow, servicio, acceso, reloj, despertador),
     inject: [UNIDAD_DE_TRABAJO_DE_ENVIOS, SERVICIO_WEB_DIAN, PROVEEDOR_DE_ACCESO_DIAN, RELOJ, DESPERTADOR],
+  },
+  {
+    provide: FUENTE_DE_ENVIOS_DESATENDIDOS,
+    useFactory: (baseDeDatos: BaseDeDatos) => new EnviosDesatendidosPostgres(baseDeDatos),
+    inject: [BaseDeDatos],
+  },
+  {
+    provide: AtenderEnviosDesatendidos,
+    useFactory: (fuente: FuenteDeEnviosDesatendidos, uow: UnidadDeTrabajo<RepositoriosDeEnvio>, reloj: Reloj, despertador: Despertador) =>
+      new AtenderEnviosDesatendidos(fuente, uow, reloj, despertador),
+    inject: [FUENTE_DE_ENVIOS_DESATENDIDOS, UNIDAD_DE_TRABAJO_DE_ENVIOS, RELOJ, DESPERTADOR],
   },
   {
     provide: ProcesarTrabajosVencidos,

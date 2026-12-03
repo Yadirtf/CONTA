@@ -22,7 +22,7 @@ describe('DespertadorEnProceso (HU-02.03)', () => {
     expect(alSonar).toHaveBeenCalledTimes(3);
   });
 
-  it('las horas que vencieron mientras sonaba no lo hacen sonar otra vez', async () => {
+  it('si una hora vence mientras procesa un lote, vuelve a sonar una vez al terminar (hallazgo B3)', async () => {
     const alSonar = vi.fn(async () => {
       await new Promise((r) => setTimeout(r, 2_000));
       return { lleno: false };
@@ -30,8 +30,8 @@ describe('DespertadorEnProceso (HU-02.03)', () => {
     const despertador = new DespertadorEnProceso(alSonar);
     despertador.programar(new Date(1_000));
     despertador.programar(new Date(2_000));
-    await vi.advanceTimersByTimeAsync(10_000);
-    expect(alSonar).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(alSonar).toHaveBeenCalledTimes(2);
   });
 
   it('si el lote vino lleno, vuelve a sonar enseguida; un error no lo detiene para siempre', async () => {

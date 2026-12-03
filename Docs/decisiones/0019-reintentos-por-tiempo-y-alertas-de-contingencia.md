@@ -70,6 +70,8 @@ Combinación **1 + 4**, las dos de la ronda completa, como recomendó el evaluad
 - **Consulta para soporte:** `GET /interno/alertas`, con el mismo token de los trabajos internos y fuera del contrato OpenAPI. Devuelve solo ids, nivel y horas.
 - **Cola:** se mantiene la tabla (ADR-0008). pg-boss no aporta nada que la tabla no tenga, y consultaría la base sin parar.
 - **Despertador:** ahora recuerda todas las horas pedidas, hasta 1000. Con la DIAN caída, cada envío pide su reintento y ninguno se pierde hasta que llegue el Worker.
+- **Detector de envíos desatendidos** (hallazgo M1 de la prueba de ataque): la alerta no depende solo de que el procesador avance el envío. En cada corrida, `conta_sistema.envios_desatendidos` (solo ids) entrega los envíos abiertos sin trabajo en la cola, o pasados de 24 o 48 horas sin su alerta. `AtenderEnviosDesatendidos` levanta la alerta y vuelve a encolar el envío, sin llamar a la DIAN.
+- **Avisos sin duplicar:** cada aviso se reserva 5 minutos antes de mandar el correo, así dos procesos a la vez no lo mandan dos veces.
 - **Demora visible al dueño:** tras 3 fallas seguidas con la DIAN, la venta y la nota dicen «Hay una demora para enviarla a la DIAN; seguimos intentando».
 
 ### Cierre del hueco: transiciones en la base (migración 0014)
@@ -87,13 +89,15 @@ Lo que la base sostiene ahora, aunque la API falle:
 - `aceptado` exige respuesta válida con código `00` y ZipKey;
 - al confirmar, `aceptado` y `rechazado` exigen **el último intento** (mismo número) con ese resultado. Los intentos son de solo inserción;
 - `fallido` solo llega cuando pasaron 6 días: así nadie calla las alertas marcando fallido;
+- un envío abierto siempre tiene su próximo intento, a menos de 2 horas, y los intentos suben de a uno;
+- `conta_api` no borra de la cola el trabajo de un envío abierto ni lo aplaza más de 2 horas;
 - una alerta solo se inserta si es cierta:
   - el envío no tiene respuesta final;
   - el reloj de la base ya llegó al nivel;
   - el vencimiento lo calcula la base;
 - de la alerta solo cambian las columnas del aviso. Una vez avisada, no cambia más.
 
-**Riesgo que queda (escrito a propósito):** quien robe la credencial de `conta_api` puede insertar un intento «aceptado» falso y luego marcar el envío. Cerrarlo del todo exige que la respuesta de la DIAN quede firmada y se verifique en la base. Hoy se guarda el ApplicationResponse firmado (HU-06.08), así que una auditoría puede detectarlo. Queda para EP-18.
+**Riesgo que queda (escrito a propósito):** quien robe la credencial de `conta_api` puede insertar un intento «aceptado» (o «rechazado») falso y luego marcar el envío. El rechazo falso, además, saca el documento de la cola y calla su alerta. Cerrarlo del todo exige que la respuesta de la DIAN quede firmada y se verifique en la base. Hoy se guarda el ApplicationResponse firmado (HU-06.08), así que una auditoría puede detectarlo. Queda para EP-18.
 
 ## Descartes relevantes
 
@@ -107,4 +111,5 @@ Lo que la base sostiene ahora, aunque la API falle:
 - **Criterio 3 parcial:** la pantalla de la consola llega con la historia del inicio de sesión de la consola (ADR-0013). Hoy la alerta queda guardada, se consulta en el endpoint interno y llega a soporte por correo. Inge decide si lo acepta así.
 - **Costo:** con la DIAN caída, cada documento hace como mucho una llamada por hora. Con 500 clientes y 60 documentos al mes, una caída de un día son unos pocos miles de llamadas cortas. Neon se despierta igual por el Worker.
 - **Pruebas que marcan un envío aceptado:** ahora deben hacerlo como el procesador, con el intento que lo respalda (`test/apoyo/dian-de-mentiras.ts`).
+- **Antes de aplicar 0014 en Neon:** revisar que no haya envíos «en-validacion» sin ZipKey (hallazgo I4). Una fila así ya no se podría actualizar.
 - **Revertir:** quitar los disparadores de 0014 y volver a `MAXIMO_DE_INTENTOS`. La tabla de alertas puede quedarse sin uso.

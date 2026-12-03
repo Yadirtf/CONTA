@@ -46,11 +46,12 @@ export const PROVEEDORES_DE_ALERTAS: Provider[] = [
   {
     provide: AvisarAlertasPendientes,
     useFactory: (fuente: FuenteDeAlertasPorAvisar, avisar: AvisarAlertaDeContingencia) => {
+      const registro = new Logger('AlertasDeContingencia');
       const activo = DESTINATARIO !== null && configuracionDeCorreoDesde(process.env) !== null;
-      if (!activo) {
-        new Logger('AlertasDeContingencia').warn('Sin CORREO_DE_ALERTAS o sin proveedor de correo: las alertas se guardan sin avisar.');
-      }
-      return new AvisarAlertasPendientes(fuente, avisar, activo);
+      if (!activo) registro.warn('Sin CORREO_DE_ALERTAS o sin proveedor de correo: las alertas se guardan sin avisar.');
+      return new AvisarAlertasPendientes(fuente, avisar, activo, (f) =>
+        registro.warn(`El aviso de la alerta no salió: empresa=${f.empresaId} envio=${f.envioId} nivel=${f.nivel} falla=${f.tipo}`),
+      );
     },
     inject: [FUENTE_DE_ALERTAS_POR_AVISAR, AvisarAlertaDeContingencia],
   },

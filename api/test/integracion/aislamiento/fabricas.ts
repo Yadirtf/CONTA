@@ -40,8 +40,8 @@ export async function insertarEnvioDian(cliente: pg.Client, empresaId: string): 
   await comoEmpresa(cliente, empresaId);
   const id = nuevoId();
   await cliente.query(
-    `INSERT INTO conta.envios_dian (empresa_id, id, cufe, numero, nit_emisor, anio, consecutivo, xml_firmado, estado)
-     VALUES ($1, $2, $3, 'SETP990000001', '900373076', 2026, 1, $4, 'pendiente')`,
+    `INSERT INTO conta.envios_dian (empresa_id, id, cufe, numero, nit_emisor, anio, consecutivo, xml_firmado, estado, proximo_intento_en)
+     VALUES ($1, $2, $3, 'SETP990000001', '900373076', 2026, 1, $4, 'pendiente', now())`,
     [empresaId, id, CUFE_DE_PRUEBA, xmlDeTipo('01')],
   );
   return id;

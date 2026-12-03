@@ -1,3 +1,4 @@
+import { FallaDeCorreo } from '../correo/falla-de-correo.js';
 import type { FuenteDeAlertasPorAvisar } from '../puertos/avisos-de-alertas.js';
 import type { AvisarAlertaDeContingencia } from './avisar-alerta-de-contingencia.js';
 import type { ResumenDelLote } from './procesar-trabajos-vencidos.js';
@@ -13,6 +14,8 @@ export class AvisarAlertasPendientes {
     private readonly fuente: FuenteDeAlertasPorAvisar,
     private readonly avisar: Pick<AvisarAlertaDeContingencia, 'ejecutar'>,
     private readonly activo: boolean,
+    /** Deja rastro de un aviso que no salió (hallazgo B1): solo ids y el tipo de falla, nunca la dirección. */
+    private readonly alFallar: (falla: { empresaId: string; envioId: string; nivel: string; tipo: string }) => void = () => undefined,
   ) {}
 
   async ejecutar(limite = LOTE_DE_AVISOS): Promise<ResumenDelLote> {
@@ -22,10 +25,17 @@ export class AvisarAlertasPendientes {
     for (const alerta of pendientes) {
       try {
         await this.avisar.ejecutar(alerta);
-      } catch {
+      } catch (error) {
         conError += 1;
+        this.alFallar({ empresaId: alerta.empresaId.valor, envioId: alerta.envioId, nivel: alerta.nivel, tipo: tipoDeFalla(error) });
       }
     }
     return { tomados: pendientes.length, conError };
   }
+}
+
+/** El código de una falla de correo, o el nombre del error. Nunca el mensaje, que podría traer la dirección. */
+function tipoDeFalla(error: unknown): string {
+  if (error instanceof FallaDeCorreo) return error.codigo;
+  return error instanceof Error ? error.name : 'desconocida';
 }
