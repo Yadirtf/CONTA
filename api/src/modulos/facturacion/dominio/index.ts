@@ -37,3 +37,4 @@ export * from './comprobante/index.js';
 export * from './correo/index.js';
 export * from './configuracion/index.js';
 export * from './notas/index.js';
+export * from './numeracion/index.js';

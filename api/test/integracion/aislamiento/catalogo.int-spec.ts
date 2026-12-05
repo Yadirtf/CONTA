@@ -191,7 +191,21 @@ describe('catálogo de aislamiento multiempresa (integración)', () => {
       expect(vistas.map((v) => v.nombre), 'Vistas que corren como su dueño').toEqual([]);
       // Excepciones (ADR-0015, ADR-0019): leen ids de correos y alertas de todas las empresas sin dar a conta_api una
       // tabla sin RLS. No devuelven datos de negocio ni escriben nada; se revisa su definición abajo.
-      expect(funciones.map((f) => f.nombre).sort(), 'Funciones SECURITY DEFINER').toEqual(Object.keys(SOLO_IDS).sort());
+      const permitidas = [...Object.keys(SOLO_IDS), ...Object.keys(ESCRITORAS_DE_ALERTAS)];
+      expect(funciones.map((f) => f.nombre).sort(), 'Funciones SECURITY DEFINER').toEqual(permitidas.sort());
+    });
+
+    // ADR-0021: las alertas de rango las escribe solo la base. Estas funciones sí escriben (conta_api no tiene INSERT
+    // ni UPDATE sobre la tabla), pero recalculan todo por su cuenta y no reciben datos del negocio.
+    it.each(Object.entries(ESCRITORAS_DE_ALERTAS))('%s fija su search_path y devuelve solo lo acordado', async (nombre, resultado) => {
+      const [f] = await consultar<{ config: string[] | null; resultado: string; argumentos: string }>(
+        `SELECT p.proconfig AS config, pg_get_function_result(p.oid) AS resultado,
+                pg_get_function_identity_arguments(p.oid) AS argumentos FROM pg_proc p
+           JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname || '.' || p.proname = $1`,
+        [nombre],
+      );
+      expect(f?.config).toEqual(['search_path=pg_catalog, pg_temp']);
+      expect(`${f?.argumentos} -> ${f?.resultado}`).toBe(resultado);
     });
 
     it.each(Object.entries(SOLO_IDS))('%s fija su search_path, no escribe y solo devuelve ids y horas', async (nombre, resultado) => {
@@ -207,6 +221,17 @@ describe('catálogo de aislamiento multiempresa (integración)', () => {
     });
   });
 });
+
+/** HU-06.07 (ADR-0021): funciones que escriben las alertas de rango; sus argumentos y lo que devuelven. */
+const ESCRITORAS_DE_ALERTAS: Readonly<Record<string, string>> = {
+  'conta_sistema.levantar_alertas_de_numeracion': 'p_limite integer -> integer',
+  'conta_sistema.reservar_avisos_de_numeracion':
+    'p_limite integer -> TABLE(empresa_id uuid, resolucion_id uuid, nivel text, clase text, prefijo text, numero text, disponibles bigint, vigente_hasta date, intentos_de_aviso integer)',
+  'conta_sistema.cerrar_avisos_de_numeracion':
+    'p_empresas uuid[], p_resoluciones uuid[], p_niveles text[], p_salio boolean -> integer',
+  'conta_sistema.alertas_de_numeracion_recientes':
+    'p_limite integer -> TABLE(empresa_id uuid, resolucion_id uuid, nivel text, clase text, prefijo text, disponibles bigint, vigente_hasta date, creada_en timestamp with time zone, avisada_en timestamp with time zone, resuelta boolean)',
+};
 
 /** Las funciones SECURITY DEFINER permitidas y lo único que devuelven. */
 const SOLO_IDS: Readonly<Record<string, string>> = {

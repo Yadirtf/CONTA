@@ -6,12 +6,14 @@ import { EnviarCorreosPendientes } from '../../aplicacion/comandos/enviar-correo
 import { CompletarEmisionesPendientes } from '../../aplicacion/comandos/completar-emisiones-pendientes.js';
 import { CompletarNotasPendientes } from '../../aplicacion/comandos/completar-notas-pendientes.js';
 import { type ResumenDelLote, ProcesarTrabajosVencidos } from '../../aplicacion/comandos/procesar-trabajos-vencidos.js';
+import { type ResumenDeNumeracion, VigilarNumeracion } from '../../aplicacion/comandos/vigilar-numeracion.js';
 import { GuardaDeTrabajosInternos } from './guarda-de-trabajos-internos.js';
 
 /**
  * Endpoint interno que recupera los trabajos con la DIAN vencidos (por ejemplo tras reiniciar la API): primero las
  * ventas y las notas que quedaron sin firmar (HU-06.01, HU-06.03), los envíos que nadie atendía, después los envíos, los correos de las facturas aceptadas
- * (HU-06.08) y al final los avisos de las alertas de contingencia (HU-06.04).
+ * (HU-06.08), los avisos de las alertas de contingencia (HU-06.04) y al final las alertas de rango de la numeración
+ * (HU-06.07).
  * Lo llama el despertador de Cloudflare. No es parte del contrato público: queda fuera de OpenAPI.
  */
 @ApiExcludeController()
@@ -25,6 +27,7 @@ export class TrabajosInternosController {
     private readonly procesarTrabajosVencidos: ProcesarTrabajosVencidos,
     private readonly enviarCorreos: EnviarCorreosPendientes,
     private readonly avisarAlertas: AvisarAlertasPendientes,
+    private readonly vigilarNumeracion: VigilarNumeracion,
   ) {}
 
   @Post('procesar')
@@ -37,6 +40,7 @@ export class TrabajosInternosController {
       desatendidos: ResumenDelLote;
       correos: ResumenDelLote;
       avisos: ResumenDelLote;
+      numeracion: ResumenDeNumeracion;
     }
   > {
     const emisiones = await this.completarEmisiones.ejecutar();
@@ -44,6 +48,7 @@ export class TrabajosInternosController {
     const desatendidos = await this.atenderDesatendidos.ejecutar();
     const envios = await this.procesarTrabajosVencidos.ejecutar();
     const correos = await this.enviarCorreos.ejecutar();
-    return { ...envios, emisiones, notas, desatendidos, correos, avisos: await this.avisarAlertas.ejecutar() };
+    const avisos = await this.avisarAlertas.ejecutar();
+    return { ...envios, emisiones, notas, desatendidos, correos, avisos, numeracion: await this.vigilarNumeracion.ejecutar() };
   }
 }

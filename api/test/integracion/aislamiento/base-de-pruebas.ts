@@ -35,6 +35,7 @@ const SEMBRADAS = [
   'conta_sistema.cola_envios_dian',
   'conta.intentos_envio_dian',
   'conta.envios_dian',
+  'conta.alertas_de_numeracion',
   'conta.resoluciones_de_numeracion',
   'conta.software_dian',
   'conta.preferencias_de_facturacion',
