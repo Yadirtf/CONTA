@@ -199,4 +199,38 @@ describe.skipIf(!hayBase || !hayDueno)('alertas de numeración (integración)', 
     await resolucion(empresaId, { desde: 101, hasta: 1100, siguiente: 101 });
     expect((await alertas.recientes(200)).find((a) => a.resolucionId === id)?.resuelta).toBe(true);
   });
+
+  it('M2: una vigencia infinita o fuera del siglo no se puede guardar, ni siquiera el dueño', async () => {
+    const empresaId = await empresaNueva();
+    for (const vigenteHasta of ['infinity', '2100-01-01', '1999-12-31']) {
+      await expect(resolucion(empresaId, { vigenteHasta })).rejects.toMatchObject({ code: '23514' });
+    }
+  });
+
+  it('M1: las graves primero, 4 alertas nuevas por empresa al día y 2 por empresa en cada correo', async () => {
+    const ruidosa = await empresaNueva();
+    const factura = await resolucion(ruidosa, { hasta: 100, siguiente: 95, vigenteHasta: '2026-12-20' });
+    const pos = await resolucion(ruidosa, { clase: 'pos', hasta: 100, siguiente: 100, vigenteHasta: '2020-12-31' });
+    await agotar(ruidosa, pos);
+    await alertas.levantar(200);
+    const primeras = await nivelesDe(ruidosa);
+    expect(primeras).toHaveLength(4);
+    expect(primeras.filter((a) => a.resolucion_id === factura).map((a) => a.nivel)).toEqual(['por-agotarse', 'por-vencer']);
+    // Otra resolución diminuta el mismo día ya no levanta nada: la empresa gastó su cupo.
+    await resolucion(ruidosa, { desde: 101, hasta: 105, siguiente: 101, vigenteDesde: '2026-01-01', vigenteHasta: '2026-12-20' });
+    await alertas.levantar(200);
+    expect(await nivelesDe(ruidosa)).toHaveLength(4);
+    const tomadas = (await alertas.reservarAvisos(50)).filter((a) => a.empresaId === ruidosa);
+    expect(tomadas.map((a) => a.nivel).sort()).toEqual(['agotada', 'vencida']);
+    await alertas.cerrarAvisos(tomadas, true);
+  });
+
+  it('B1: si la vigente venció y la otra empieza en 2099, soporte recibe «vencida» y la alerta no queda resuelta', async () => {
+    const empresaId = await empresaNueva();
+    const vencida = await resolucion(empresaId, { vigenteDesde: '2019-01-01', vigenteHasta: '2026-11-30' });
+    await resolucion(empresaId, { desde: 2001, hasta: 3000, siguiente: 2001, vigenteDesde: '2099-01-01', vigenteHasta: '2099-12-31' });
+    await alertas.levantar(200);
+    expect(await nivelesDe(empresaId)).toEqual([{ resolucion_id: vencida, nivel: 'vencida' }]);
+    expect((await alertas.recientes(200)).find((a) => a.resolucionId === vencida)?.resuelta).toBe(false);
+  });
 });

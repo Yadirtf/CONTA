@@ -5,6 +5,14 @@
 -- verdad en la base, así que con su credencial no se puede inventar una alerta ni moverle las horas. Las cifras son
 -- las del dominio (umbrales-de-numeracion.ts); la prueba de integración compara las dos.
 
+-- Hallazgo M2: una vigencia «infinity» (que conta_api podía insertar) rompía el detector de todas las empresas. La
+-- base exige ahora lo mismo que el dominio (resolucion-de-numeracion.ts): fechas del 2000 al 2099.
+ALTER TABLE conta.resoluciones_de_numeracion
+  ADD CONSTRAINT resoluciones_vigencia_del_siglo CHECK (
+    vigente_desde BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
+    AND vigente_hasta BETWEEN DATE '2000-01-01' AND DATE '2099-12-31'
+  );
+--> statement-breakpoint
 -- Hoy en Colombia: la vigencia de una resolución es una fecha del calendario colombiano.
 CREATE FUNCTION conta_sistema.hoy_en_colombia() RETURNS date
   LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
@@ -105,7 +113,8 @@ CREATE TRIGGER aviso_de_numeracion_coherente BEFORE UPDATE ON conta.alertas_de_n
 --> statement-breakpoint
 
 -- La resolución que importa de cada empresa y clase: la que toma hoy la venta (como numeracion-postgres.ts) y, si
--- ninguna sirve hoy, la de vigencia más larga. Las viejas, ya reemplazadas, no alertan.
+-- ninguna sirve hoy, la que dejó de servir más recientemente (hallazgo B1: una futura no tapa la vencida). Las viejas,
+-- ya reemplazadas, no alertan.
 CREATE FUNCTION conta_sistema.resoluciones_que_importan(p_hoy date)
   RETURNS TABLE (empresa_id uuid, resolucion_id uuid)
   LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
@@ -113,6 +122,7 @@ CREATE FUNCTION conta_sistema.resoluciones_que_importan(p_hoy date)
     FROM conta.resoluciones_de_numeracion r
    ORDER BY r.empresa_id, r.clase,
             (r.vigente_desde <= p_hoy AND r.vigente_hasta >= p_hoy AND r.siguiente <= r.hasta) DESC,
+            (r.vigente_desde <= p_hoy) DESC,
             CASE WHEN r.vigente_desde <= p_hoy AND r.vigente_hasta >= p_hoy AND r.siguiente <= r.hasta
                  THEN r.vigente_desde ELSE r.vigente_hasta END DESC,
             r.creada_en DESC
@@ -122,22 +132,42 @@ REVOKE ALL ON FUNCTION conta_sistema.resoluciones_que_importan(date) FROM PUBLIC
 --> statement-breakpoint
 -- El detector: levanta las alertas que falten, de todas las empresas, y dice cuántas son nuevas. Solo inserta lo que
 -- la base calcula (y el disparador vuelve a comprobar); una por resolución y nivel, para siempre.
+-- Hallazgo M1: primero las más graves (sin números o vencida) y como mucho 4 alertas nuevas por empresa al día, así
+-- una persona con muchas empresas y rangos diminutos no tapa las alertas reales de las demás.
+-- Una fila que falla (una venta tomó el último número mientras tanto) se salta y se reintenta en la próxima pasada:
+-- no tumba el lote de todas las empresas.
 CREATE FUNCTION conta_sistema.levantar_alertas_de_numeracion(p_limite integer) RETURNS integer
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   v_hoy date := conta_sistema.hoy_en_colombia();
-  v_nuevas integer;
+  v_nuevas integer := 0;
+  v_fila record;
 BEGIN
-  INSERT INTO conta.alertas_de_numeracion (empresa_id, resolucion_id, nivel, disponibles)
-  SELECT r.empresa_id, r.id, n.nivel, 0
-    FROM conta_sistema.resoluciones_que_importan(v_hoy) q
-    JOIN conta.resoluciones_de_numeracion r ON r.empresa_id = q.empresa_id AND r.id = q.resolucion_id
-   CROSS JOIN LATERAL unnest(conta_sistema.niveles_de_la_resolucion(r.desde, r.hasta, r.siguiente, r.vigente_hasta, v_hoy)) AS n(nivel)
-   WHERE NOT EXISTS (SELECT 1 FROM conta.alertas_de_numeracion a
-                      WHERE a.empresa_id = r.empresa_id AND a.resolucion_id = r.id AND a.nivel = n.nivel)
-   LIMIT least(greatest(p_limite, 0), 200)
-  ON CONFLICT DO NOTHING;
-  GET DIAGNOSTICS v_nuevas = ROW_COUNT;
+  FOR v_fila IN
+    SELECT c.empresa_id, c.resolucion_id, c.nivel FROM (
+      SELECT r.empresa_id, r.id AS resolucion_id, n.nivel,
+             row_number() OVER (PARTITION BY r.empresa_id ORDER BY n.nivel IN ('agotada', 'vencida') DESC, r.id, n.nivel) AS turno,
+             (SELECT count(*) FROM conta.alertas_de_numeracion h
+               WHERE h.empresa_id = r.empresa_id AND h.creada_en >= now() - interval '1 day') AS de_hoy
+        FROM conta_sistema.resoluciones_que_importan(v_hoy) q
+        JOIN conta.resoluciones_de_numeracion r ON r.empresa_id = q.empresa_id AND r.id = q.resolucion_id
+       CROSS JOIN LATERAL unnest(conta_sistema.niveles_de_la_resolucion(r.desde, r.hasta, r.siguiente, r.vigente_hasta, v_hoy)) AS n(nivel)
+       WHERE NOT EXISTS (SELECT 1 FROM conta.alertas_de_numeracion a
+                          WHERE a.empresa_id = r.empresa_id AND a.resolucion_id = r.id AND a.nivel = n.nivel)
+    ) c
+     WHERE c.de_hoy + c.turno <= 4
+     ORDER BY c.nivel IN ('agotada', 'vencida') DESC, c.turno, c.empresa_id
+     LIMIT least(greatest(p_limite, 0), 200)
+  LOOP
+    BEGIN
+      INSERT INTO conta.alertas_de_numeracion (empresa_id, resolucion_id, nivel, disponibles)
+      VALUES (v_fila.empresa_id, v_fila.resolucion_id, v_fila.nivel, 0)
+      ON CONFLICT DO NOTHING;
+      IF FOUND THEN v_nuevas := v_nuevas + 1; END IF;
+    EXCEPTION WHEN check_violation THEN
+      NULL;
+    END;
+  END LOOP;
   RETURN v_nuevas;
 END $$;
 --> statement-breakpoint
@@ -146,17 +176,25 @@ REVOKE ALL ON FUNCTION conta_sistema.levantar_alertas_de_numeracion(integer) FRO
 GRANT EXECUTE ON FUNCTION conta_sistema.levantar_alertas_de_numeracion(integer) TO conta_api;
 --> statement-breakpoint
 -- Toma hasta 50 alertas cuyo aviso ya toca y las aparta 5 minutos: dos procesadores a la vez no las avisan dos veces.
+-- Hallazgo M1: las graves primero y como mucho 2 por empresa en cada correo, para que ninguna empresa acapare el aviso.
 -- Devuelve lo que lleva el correo a soporte: ids, clase, prefijo y números, nunca datos del negocio.
 CREATE FUNCTION conta_sistema.reservar_avisos_de_numeracion(p_limite integer)
   RETURNS TABLE (empresa_id uuid, resolucion_id uuid, nivel text, clase text, prefijo text, numero text,
                  disponibles bigint, vigente_hasta date, intentos_de_aviso integer)
   LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-  WITH tomadas AS (
-    SELECT a.empresa_id, a.resolucion_id, a.nivel FROM conta.alertas_de_numeracion a
+  WITH candidatas AS (
+    SELECT a.empresa_id, a.resolucion_id, a.nivel,
+           row_number() OVER (PARTITION BY a.empresa_id
+                              ORDER BY a.nivel IN ('agotada', 'vencida') DESC, a.proximo_aviso_en) AS turno
+      FROM conta.alertas_de_numeracion a
      WHERE a.avisada_en IS NULL AND a.proximo_aviso_en <= now() AND (a.apartada_hasta IS NULL OR a.apartada_hasta <= now())
-     ORDER BY a.proximo_aviso_en
+  ), tomadas AS (
+    SELECT a.empresa_id, a.resolucion_id, a.nivel FROM conta.alertas_de_numeracion a
+      JOIN candidatas c ON c.empresa_id = a.empresa_id AND c.resolucion_id = a.resolucion_id AND c.nivel = a.nivel
+     WHERE c.turno <= 2
+     ORDER BY a.nivel IN ('agotada', 'vencida') DESC, c.turno, a.proximo_aviso_en
      LIMIT least(greatest(p_limite, 0), 50)
-     FOR UPDATE SKIP LOCKED
+     FOR UPDATE OF a SKIP LOCKED
   ), apartadas AS (
     UPDATE conta.alertas_de_numeracion a SET apartada_hasta = now() + interval '5 minutes'
       FROM tomadas t
@@ -203,7 +241,8 @@ REVOKE ALL ON FUNCTION conta_sistema.cerrar_avisos_de_numeracion(uuid[], uuid[],
 GRANT EXECUTE ON FUNCTION conta_sistema.cerrar_avisos_de_numeracion(uuid[], uuid[], text[], boolean) TO conta_api;
 --> statement-breakpoint
 -- Las alertas recientes para el endpoint interno de soporte, avisadas o no (así se nota un aviso que nunca llegó).
--- «resuelta»: la empresa ya cargó otra resolución de la misma clase, con números y sin vencer, después de la alerta.
+-- «resuelta»: la empresa ya cargó otra resolución de la misma clase, que sirve hoy y tiene números, después de la
+-- alerta (hallazgo B1: una que empieza en 2099 no resuelve nada).
 CREATE FUNCTION conta_sistema.alertas_de_numeracion_recientes(p_limite integer)
   RETURNS TABLE (empresa_id uuid, resolucion_id uuid, nivel text, clase text, prefijo text, disponibles bigint,
                  vigente_hasta date, creada_en timestamptz, avisada_en timestamptz, resuelta boolean)
@@ -213,6 +252,7 @@ CREATE FUNCTION conta_sistema.alertas_de_numeracion_recientes(p_limite integer)
          EXISTS (SELECT 1 FROM conta.resoluciones_de_numeracion o
                   WHERE o.empresa_id = a.empresa_id AND o.clase = r.clase AND o.id <> r.id
                     AND o.creada_en > a.creada_en AND o.siguiente <= o.hasta
+                    AND o.vigente_desde <= conta_sistema.hoy_en_colombia()
                     AND o.vigente_hasta >= conta_sistema.hoy_en_colombia())
     FROM conta.alertas_de_numeracion a
     JOIN conta.resoluciones_de_numeracion r ON r.empresa_id = a.empresa_id AND r.id = a.resolucion_id

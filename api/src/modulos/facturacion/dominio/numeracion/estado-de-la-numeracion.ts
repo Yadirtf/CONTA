@@ -1,6 +1,7 @@
 import type { ClaseDeDocumento } from '../documentos/clase-de-documento.js';
 import type { ResolucionDeNumeracion } from '../entidades/resolucion-de-numeracion.js';
 import { type NivelDeNumeracion, saldoDelRango } from './nivel-de-la-resolucion.js';
+import { DIAS_PARA_AVISAR_EL_VENCIMIENTO } from './umbrales-de-numeracion.js';
 
 /** Una resolución guardada con su próximo número, en el orden en que se cargó. */
 export interface ResolucionConSiguiente {
@@ -28,7 +29,10 @@ export interface EstadoDeLaClase {
   /** true si la venta de hoy puede tomar un número de esta clase. */
   readonly enUso: boolean;
   readonly niveles: readonly NivelDeNumeracion[];
-  /** Hay otra resolución de la clase, con números y sin vencer, que seguirá cuando esta se acabe. */
+  /**
+   * Hay otra resolución de la clase, con números, sin vencer y que empieza a más tardar en 30 días, que seguirá
+   * cuando esta se acabe. Una que empieza en 2099 no es relevo (hallazgo B1 de la prueba de ataque).
+   */
   readonly conRelevo: boolean;
   /** El dueño tiene que hacer algo: hoy no puede facturar, o se acaba y no cargó la siguiente resolución. */
   readonly atender: boolean;
@@ -51,7 +55,10 @@ function estadoDeLaClase(deLaClase: readonly ResolucionConSiguiente[], clase: Cl
   const proxima = conSaldo.filter((r) => r.resolucion.vigenteDesde > hoy && r.saldo.disponibles > 0);
   const elegida = enUso ?? primeraPor(proxima, (r) => r.resolucion.vigenteDesde) ?? ultimaPor(conSaldo, (r) => r.resolucion.vigenteHasta);
   if (!elegida) throw new Error('Una clase sin resoluciones no tiene estado');
-  const conRelevo = conSaldo.some((r) => r.id !== elegida.id && r.saldo.disponibles > 0 && r.saldo.diasDeVigencia >= 0);
+  const limiteDelRelevo = sumarDias(hoy, DIAS_PARA_AVISAR_EL_VENCIMIENTO);
+  const conRelevo = conSaldo.some(
+    (r) => r.id !== elegida.id && r.saldo.disponibles > 0 && r.saldo.diasDeVigencia >= 0 && r.resolucion.vigenteDesde <= limiteDelRelevo,
+  );
   const { resolucion, saldo } = elegida;
   return {
     clase,
@@ -77,4 +84,9 @@ function primeraPor<T>(lista: readonly T[], clave: (x: T) => string): T | undefi
 /** La de mayor `clave`; si empatan, la última cargada. */
 function ultimaPor<T>(lista: readonly T[], clave: (x: T) => string): T | undefined {
   return lista.reduce<T | undefined>((mejor, x) => (!mejor || clave(x) >= clave(mejor) ? x : mejor), undefined);
+}
+
+/** AAAA-MM-DD + días, en UTC (solo fechas del calendario). */
+function sumarDias(fecha: string, dias: number): string {
+  return new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * 86_400_000).toISOString().slice(0, 10);
 }

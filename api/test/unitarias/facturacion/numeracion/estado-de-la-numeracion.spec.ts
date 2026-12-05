@@ -62,6 +62,13 @@ describe('estadoDeLaNumeracion', () => {
     expect(estadoDeLaNumeracion([guardada('a', { siguiente: 990 }), futura], HOY)[0]).toMatchObject({ resolucionId: 'a', conRelevo: true, atender: false });
   });
 
+  it('B1: una que empieza en más de 30 días no es relevo; dentro de 30 días sí', () => {
+    const lejana = guardada('b', { desde: 1001, hasta: 2000, siguiente: 1001, vigenteDesde: '2099-01-01', vigenteHasta: '2099-12-31' });
+    expect(estadoDeLaNumeracion([guardada('a', { siguiente: 990 }), lejana], HOY)[0]).toMatchObject({ resolucionId: 'a', conRelevo: false, atender: true });
+    const cercana = guardada('c', { desde: 1001, hasta: 2000, siguiente: 1001, vigenteDesde: '2027-01-04' });
+    expect(estadoDeLaNumeracion([guardada('a', { siguiente: 990 }), cercana], HOY)[0]).toMatchObject({ conRelevo: true, atender: false });
+  });
+
   it('una vencida no cuenta como relevo', () => {
     const vencida = guardada('b', { desde: 1001, hasta: 2000, siguiente: 1001, vigenteHasta: '2026-11-30' });
     expect(estadoDeLaNumeracion([guardada('a', { siguiente: 950 }), vencida], HOY)[0]).toMatchObject({ resolucionId: 'a', conRelevo: false, atender: true });
