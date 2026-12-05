@@ -1169,6 +1169,31 @@ paths:
       summary: "Guarda «siempre factura»: con ella nunca sale tiquete POS."
       tags:
         - configuracion-dian
+  /numeracion:
+    get:
+      operationId: NumeracionController_obtener
+      parameters:
+        - name: X-Empresa
+          in: header
+          description: Id de la empresa en la que se trabaja.
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: ""
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EstadoDeNumeracionRespuesta"
+        "403":
+          description: "El rol no tiene el permiso (permiso.denegado: «No tienes permiso»)."
+      security:
+        - bearer: []
+      summary: "El estado de la numeración de cada clase: números que quedan, vigencia
+        y si hay que pedir otra resolución."
+      tags:
+        - numeracion
 info:
   title: CONTA API
   description: "API única de CONTA: facturación electrónica DIAN, contabilidad y
@@ -2706,3 +2731,75 @@ components:
           description: "true: nunca sale tiquete POS, siempre factura electrónica."
       required:
         - siempreFactura
+    EstadoDeLaClaseRespuesta:
+      type: object
+      properties:
+        clase:
+          type: string
+          enum:
+            - factura
+            - pos
+        resolucionId:
+          type: string
+          format: uuid
+          description: La resolución que toma hoy la venta o, si ninguna sirve, la última.
+        prefijo:
+          type: string
+          example: SETP
+        numero:
+          type: string
+          example: "18760000001"
+          description: Número de la resolución de la DIAN.
+        disponibles:
+          type: number
+          example: 38
+          description: Números que le quedan.
+        total:
+          type: number
+          example: 500
+          description: Números del rango autorizado.
+        vigenteHasta:
+          type: string
+          example: 2027-06-30
+          description: Último día de vigencia (AAAA-MM-DD).
+        enUso:
+          type: boolean
+          description: true si la venta de hoy puede tomar un número de esta clase.
+        niveles:
+          type: array
+          description: Lo que le pasa, del más grave al menos grave.
+          items:
+            type: string
+            enum:
+              - por-agotarse
+              - por-vencer
+              - agotada
+              - vencida
+        conRelevo:
+          type: boolean
+          description: Hay otra resolución cargada, con números y sin vencer, que seguirá.
+        atender:
+          type: boolean
+          description: El dueño tiene que pedir otra resolución a la DIAN y cargarla.
+      required:
+        - clase
+        - resolucionId
+        - prefijo
+        - numero
+        - disponibles
+        - total
+        - vigenteHasta
+        - enUso
+        - niveles
+        - conRelevo
+        - atender
+    EstadoDeNumeracionRespuesta:
+      type: object
+      properties:
+        clases:
+          description: Una por clase configurada; vacía si no hay resoluciones.
+          type: array
+          items:
+            $ref: "#/components/schemas/EstadoDeLaClaseRespuesta"
+      required:
+        - clases

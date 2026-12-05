@@ -224,7 +224,7 @@ Como cajero, quiero emitir el documento POS electrónico, para ventas rápidas d
   - El software POS sale del entorno (`DIAN_HAB_POS_*`) hasta EP-07.
 - Módulos: `api/src/modulos/facturacion/` (dominio `documentos/`, `dian-directa/ubl/`) y `app/lib/funcionalidades/ventas/`.
 
-**HU-06.03 Notas crédito y débito** (M, M) — En revisión
+**HU-06.03 Notas crédito y débito** (M, M) — Hecha
 Como contador, quiero corregir una factura con una nota, porque las facturas no se editan.
 - Dada una factura aceptada, cuando emito una nota crédito total, entonces la factura queda referenciada y no se modifica.
 - No existe en la API ninguna operación que edite o borre un documento enviado.
@@ -235,7 +235,7 @@ Como contador, quiero corregir una factura con una nota, porque las facturas no 
   - Solo dueño y contador. En la app, «Corregir» desde «Mis ventas».
 - Módulos: `api/src/modulos/facturacion/` (dominio `notas/`) y `app/lib/funcionalidades/notas/`.
 
-**HU-06.04 Cola de envío y reintentos** (M, M) — En revisión
+**HU-06.04 Cola de envío y reintentos** (M, M) — Hecha
 Como dueño, quiero que mis facturas se envíen aunque la DIAN esté caída, para no perder ventas.
 - Dada una caída de la DIAN, cuando se emite, entonces el documento queda en cola y se reintenta con espera exponencial.
 - Cada intento queda registrado con fecha, hora y respuesta.
@@ -247,7 +247,7 @@ Como dueño, quiero que mis facturas se envíen aunque la DIAN esté caída, par
   - Un detector revisa los envíos abiertos sin depender de la cola: si perdieron su trabajo o su alerta, los recupera.
 - Módulos: `api/src/modulos/facturacion/` (dominio `envio-dian/`, `aplicacion/alertas/`) y `api/migraciones/0014_cola_y_contingencia.sql`.
 
-**HU-06.05 Vender sin internet** (M, L) **[VS]** — En revisión
+**HU-06.05 Vender sin internet** (M, L) **[VS]** — Hecha
 Como cajero, quiero vender sin señal, para no perder clientes.
 - Dado el modo avión, cuando emito 10 facturas, entonces quedan guardadas con consecutivos válidos y se envían al volver la conexión.
 - Un documento nunca se envía dos veces (idempotencia por id).
@@ -267,8 +267,14 @@ Como cajero, quiero vender sin señal, para no perder clientes.
 Como administrador, quiero poder cambiar al proveedor externo por configuración, para tener salida si la conexión directa falla.
 - Las mismas pruebas de contrato pasan con los dos adaptadores.
 
-**HU-06.07 Numeración y alertas de rango** (M, S)
+**HU-06.07 Numeración y alertas de rango** (M, S) — En revisión
 - Dado un rango con menos del 10% disponible, entonces el dueño y la consola reciben una alerta.
+- Hecho en [ADR-0021](../decisiones/0021-alertas-de-rango-calculadas-y-escritas-por-la-base.md) (Verbalized Sampling con evaluador aparte):
+  - Avisa cuando quedan menos del 10 % o menos de 20 números, cuando la resolución vence en 30 días o menos, y cuando se agotó o venció.
+  - El dueño y el contador lo ven calculado al momento (`GET /numeracion`) en una franja del inicio del negocio, con palabras del modo. El dueño tiene un botón para cargar la resolución. Si ya cargó la siguiente (que empiece en 30 días o menos), no se le avisa.
+  - Soporte, mientras la consola no tenga inicio de sesión: la base levanta las alertas en cada pasada del despertador y las avisa en un solo correo (`CORREO_DE_ALERTAS`). También las lista en `GET /interno/alertas` (`rangos`). La API no puede escribirlas.
+  - Prueba de ataque ([informe](../seguridad/informes/hu-06-07.md)): 5 hallazgos (2 medios, 3 bajos). Se cerraron 4. Queda escrito el riesgo de silenciar alertas con la credencial de `conta_api`.
+- Módulos: `api/src/modulos/facturacion/` (dominio `numeracion/`), `api/migraciones/0016_alertas_de_numeracion.sql` y `app/lib/funcionalidades/numeracion/`.
 
 #### EP-07. Asistente de habilitación DIAN en la consola — Prioridad M
 

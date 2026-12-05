@@ -24,6 +24,7 @@ Cada decisión de nivel 3 (ver la [guía del coordinador](../forma-de-trabajo/gu
 | [0018](0018-notas-credito-y-debito.md) | Notas crédito y débito: líneas que salen de la factura guardada, serie propia y saldo vigilado en la base | Propuesto |
 | [0019](0019-reintentos-por-tiempo-y-alertas-de-contingencia.md) | Cola de envío: reintentos por tiempo, transiciones vigiladas por la base y alertas de contingencia | Propuesto |
 | [0020](0020-vender-sin-internet-con-numero-provisional.md) | Vender sin internet: venta en espera con número provisional y factura al volver la señal | Aceptado |
+| [0021](0021-alertas-de-rango-calculadas-y-escritas-por-la-base.md) | Alertas de rango de numeración: estado calculado para el dueño y alertas escritas solo por la base | Propuesto |
 
 ## Notas
 

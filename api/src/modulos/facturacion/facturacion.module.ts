@@ -5,6 +5,7 @@ import { CatalogoModule } from '../catalogo/index.js';
 import { EmpresasModule } from '../empresas/index.js';
 import { IdentidadModule } from '../identidad/index.js';
 import { PROVEEDORES_DE_ALERTAS } from './composicion-alertas.js';
+import { PROVEEDORES_DE_NUMERACION } from './composicion-numeracion.js';
 import { PROVEEDORES_DE_ENVIO_DIAN } from './composicion-envio-dian.js';
 import { PROVEEDORES_DE_VENTAS } from './composicion-ventas.js';
 import { PROVEEDORES_DE_NOTAS } from './composicion-notas.js';
@@ -27,12 +28,14 @@ import { ConfiguracionDianController } from './presentacion/http/configuracion/c
 import { VentasController } from './presentacion/http/ventas/ventas.controller.js';
 import { VentasSinConexionController } from './presentacion/http/ventas/ventas-sin-conexion.controller.js';
 import { NotasController } from './presentacion/http/notas/notas.controller.js';
+import { NumeracionController } from './presentacion/http/numeracion/numeracion.controller.js';
 
 // Composición: los puertos del generador y del firmador apuntan a la conexión directa con la DIAN
 // (UBL 2.1 y XAdES-EPES). El proveedor de respaldo (HU-06.06) será otro adaptador de los mismos puertos.
 // El envío a la DIAN se compone aparte, en composicion-envio-dian.ts, las ventas (HU-06.01) en composicion-ventas.ts
 // el comprobante con su correo (HU-06.08) en composicion-comprobantes.ts y la configuración DIAN del dueño
-// (HU-07.04) en composicion-configuracion-dian.ts y las notas crédito y débito (HU-06.03) en composicion-notas.ts.
+// (HU-07.04) en composicion-configuracion-dian.ts, las notas crédito y débito (HU-06.03) en composicion-notas.ts y
+// las alertas de rango de la numeración (HU-06.07) en composicion-numeracion.ts.
 // EmpresasModule decide en qué empresa corre cada petición; CatalogoModule entrega lo que se vende; IdentidadModule
 // dice quién cobró cada serie sin internet.
 @Module({
@@ -45,6 +48,7 @@ import { NotasController } from './presentacion/http/notas/notas.controller.js';
     NotasController,
     ComprobanteController,
     ConfiguracionDianController,
+    NumeracionController,
   ],
   providers: [
     ...PROVEEDORES_DE_ENVIO_DIAN,
@@ -53,6 +57,7 @@ import { NotasController } from './presentacion/http/notas/notas.controller.js';
     ...PROVEEDORES_DE_COMPROBANTES,
     ...PROVEEDORES_DE_CONFIGURACION_DIAN,
     ...PROVEEDORES_DE_ALERTAS,
+    ...PROVEEDORES_DE_NUMERACION,
     { provide: RELOJ, useClass: RelojDelSistema },
     { provide: GENERADOR_DE_DOCUMENTO_ELECTRONICO, useClass: GeneradorUblDian },
     {

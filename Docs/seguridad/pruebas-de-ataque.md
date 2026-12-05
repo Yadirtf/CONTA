@@ -50,3 +50,4 @@ definición del agente.
 | HU-06.03 Notas crédito y débito | este PR | ~230 | 6 (1 media, 5 bajas) | Todos cerrados; la transición a `aceptado` de los envíos queda para HU-06.04 ([informe](informes/hu-06-03.md)) |
 | HU-06.04 Cola de envío y reintentos | este PR | ~105 | 6 (1 media, 5 bajas) | Todos cerrados; queda escrito el riesgo de forjar con la credencial de `conta_api` (ADR-0019) ([informe](informes/hu-06-04.md)) |
 | HU-06.05 Vender sin internet | este PR | ~140 | 10 (1 alta, 2 medias, 7 bajas) | Cerrados; quedan la descarga completa del catálogo (B4) y las ventas de quien no vuelve al celular (B7) ([informe](informes/hu-06-05.md)) |
+| HU-06.07 Numeración y alertas de rango | este PR | ~190 | 5 (2 medias, 3 bajas) | 4 cerrados; B3 (silenciar con la credencial de `conta_api`) aceptado y escrito en ADR-0021 ([informe](informes/hu-06-07.md)) |

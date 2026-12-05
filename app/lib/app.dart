@@ -13,6 +13,8 @@ import 'funcionalidades/miembros/dominio/miembros.dart';
 import 'funcionalidades/miembros/presentacion/pantalla_de_personas.dart';
 import 'funcionalidades/notas/dominio/notas.dart';
 import 'funcionalidades/notas/presentacion/pantalla_corregir_venta.dart';
+import 'funcionalidades/numeracion/dominio/numeracion.dart';
+import 'funcionalidades/numeracion/presentacion/aviso_de_rango.dart';
 import 'funcionalidades/productos/dominio/productos.dart';
 import 'funcionalidades/productos/presentacion/pantalla_productos.dart';
 import 'funcionalidades/salud/dominio/estado_api.dart';
@@ -43,6 +45,7 @@ class ContaApp extends StatelessWidget {
     this.sinConexion,
     this.articulosRecordados,
     this.trazabilidad,
+    this.numeracion,
     required this.verificacion,
     required this.configuracionDian,
     required this.repositorioSalud,
@@ -67,6 +70,9 @@ class ContaApp extends StatelessWidget {
 
   /// HU-06.05: la trazabilidad de las ventas sin internet para el dueño y el contador.
   final RepositorioDeTrazabilidadSinConexion? trazabilidad;
+
+  /// HU-06.07: cuántos números le quedan al negocio, para avisar al dueño y al contador.
+  final RepositorioDeNumeracion? numeracion;
   final RepositorioDeVerificacion verificacion;
   final RepositorioDeConfiguracionDian configuracionDian;
   final RepositorioSalud repositorioSalud;
@@ -155,6 +161,17 @@ class ContaApp extends StatelessWidget {
               alConfigurarFacturacion: (empresa.membresia?.puede(Permiso.configurarFacturacion) ?? false)
                   ? () => _configurarFacturacion(contexto, empresa)
                   : null,
+              aviso: switch (numeracion) {
+                final n? when empresa.membresia?.puede(Permiso.verInformes) ?? false => AvisoDeRango(
+                  repositorio: n,
+                  empresaId: empresa.id,
+                  modoContador: empresa.membresia?.modo == Modo.contador,
+                  alCargarResolucion: (empresa.membresia?.puede(Permiso.configurarFacturacion) ?? false)
+                      ? () => _configurarFacturacion(contexto, empresa)
+                      : null,
+                ),
+                _ => null,
+              },
               contenido: EstadoDelServidor(repositorio: repositorioSalud),
             ),
           ),

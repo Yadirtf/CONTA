@@ -22,6 +22,7 @@ class PantallaDeEmpresa extends StatefulWidget {
     this.alVerMisVentas,
     this.alVerVentasSinInternet,
     this.alConfigurarFacturacion,
+    this.aviso,
   });
 
   final Empresa empresa;
@@ -52,6 +53,9 @@ class PantallaDeEmpresa extends StatefulWidget {
 
   /// La configuración DIAN del negocio (HU-07.04). Solo llega al dueño.
   final VoidCallback? alConfigurarFacturacion;
+
+  /// Un aviso arriba de todo, como el de los números de factura que se acaban (HU-06.07). Llega desde la composición.
+  final Widget? aviso;
 
   @override
   State<PantallaDeEmpresa> createState() => _PantallaDeEmpresaState();
@@ -108,6 +112,7 @@ class _PantallaDeEmpresaState extends State<PantallaDeEmpresa> {
                 if (widget.empresa.membresia case final membresia?)
                   Text(membresia.descripcion, style: TextStyle(color: context.paleta.textoSuave)),
                 const SizedBox(height: EspacioConta.s4),
+                ?widget.aviso,
                 if (widget.alVender != null) ...[
                   SizedBox(
                     width: double.infinity,

@@ -189,6 +189,32 @@ Decisión en [ADR-0020](../../../../Docs/decisiones/0020-vender-sin-internet-con
 | `presentacion/http/ventas/` | `ventas-sin-conexion.controller.ts`, `respuesta-trazabilidad-sin-conexion.ts` | `GET /ventas-sin-conexion` con `@Requiere(Permiso.VerInformes)` y `no-store`. |
 | `migraciones/0015_ventas_sin_conexion.sql` | | `conta.ventas_sin_conexion`: la serie a nombre de quien registró la venta (`usuario_id` lo pone el disparador), un provisional por venta y por serie, la hora válida o NULL, y solo para una venta que se emite ahora o a la hora que dice el celular. |
 
+## Numeración y alertas de rango (HU-06.07)
+
+Decisión en [ADR-0021](../../../../Docs/decisiones/0021-alertas-de-rango-calculadas-y-escritas-por-la-base.md).
+- El dueño y el contador ven al momento cuánto le queda a cada clase de documento (`GET /numeracion`).
+- Soporte recibe las alertas de rango por correo y en `GET /interno/alertas` (`rangos`).
+- Esas alertas las escribe solo la base.
+
+| Capa | Archivo | Responsabilidad |
+| --- | --- | --- |
+| `dominio/numeracion/` | `umbrales-de-numeracion.ts` | 10 %, 20 números y 30 días. Las mismas cifras están en la función SQL `niveles_de_la_resolucion`. |
+| | `nivel-de-la-resolucion.ts` | Saldo de un rango y sus niveles (por agotarse, por vencer, agotada, vencida), en enteros grandes. |
+| | `estado-de-la-numeracion.ts` | Estado por clase, eligiendo la resolución como la elige la venta, y si hay relevo o hay que atender. Puro. |
+| `aplicacion/consultas/` | `consultar-estado-de-numeracion.ts` | Para el dueño y el contador (`VerInformes`). |
+| | `listar-alertas-de-numeracion.ts` | Las alertas para soporte. |
+| `aplicacion/comandos/` | `vigilar-numeracion.ts` | En cada pasada: levanta las alertas y manda un solo correo a soporte. |
+| `aplicacion/numeracion/` | `correo-de-numeracion.ts` | El correo: solo ids, prefijo, números y fecha, limpios de caracteres de control. |
+| `aplicacion/puertos/` | `alertas-de-numeracion.ts` | Puerto: solo pide; la base decide. |
+| `infraestructura/persistencia/numeracion/` | `alertas-de-numeracion-postgres.ts` | Llama a las funciones de 0016; los arreglos van como parámetros. |
+| `presentacion/http/numeracion/` | `numeracion.controller.ts`, `respuesta-numeracion.ts` | `GET /numeracion` con `no-store`. |
+| `migraciones/0016_alertas_de_numeracion.sql` | | Ver el detalle abajo. |
+
+Detalle de `0016_alertas_de_numeracion.sql`:
+- Tabla `conta.alertas_de_numeracion` con RLS; `conta_api` solo tiene SELECT.
+- Funciones que levantan, apartan y cierran avisos, y listan las recientes. Ponen un tope de 4 alertas nuevas por empresa al día, avisan primero las graves y llevan como mucho 2 por empresa en cada correo.
+- CHECK de la vigencia de las resoluciones: del 2000 al 2099.
+
 ## Reglas del anexo que se aplican
 
 - **CUFE** (11.2): `SHA-384(NumFac + FecFac + HorFac + ValFac + 01 + ValImp1 + 04 + ValImp2 + 03 + ValImp3 + ValTot + NitFE + NumAdq + ClTec + TipoAmbiente)`, con los mismos textos que quedan en el XML. La prueba reproduce el ejemplo oficial de la sección 11.2.1.
@@ -234,7 +260,6 @@ El XML se escribe sin indentación ni espacios y con el orden del esquema, siemp
 - AttachedDocument con el `ApplicationResponse` guardado, como adjunto del correo, antes de clientes reales: historia aparte (ADR-0015).
 - Envío en producción (`SendBillAsync`): con la habilitación (EP-07). Hoy el envío va al set de pruebas.
 - Pantalla de alertas en la consola: con el inicio de sesión de la consola (ADR-0013). Alerta al dueño en la app: incremento siguiente (ADR-0019).
-- Alertas de rango por agotarse: HU-06.07.
 - Factura de contingencia del facturador (numeración propia, transmisión tipo 03 en 30 días): historia aparte (ADR-0020).
 - Certificado por empresa (hoy sigue en `DIAN_HAB_P12_*`) y cifrado de sobre: HU-07.02.
 - Pasos de habilitación y diagnóstico con la DIAN: HU-07.01 y HU-07.03.

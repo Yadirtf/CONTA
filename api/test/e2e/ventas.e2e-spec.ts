@@ -253,6 +253,18 @@ describe.skipIf(!hayBase || !hayDueno)('ventas (e2e)', { timeout: 30_000 }, () =
     await como('ajeno', empresa.propia).get('/ventas-sin-conexion').expect(404);
   });
 
+  it('HU-06.07: el dueño ve cuántos números le quedan; el cajero no, y otra empresa no ve los ajenos', async () => {
+    const { body, headers } = await como('dueno').get('/numeracion').expect(200);
+    expect(headers['cache-control']).toBe('no-store');
+    const factura = (body as { clases: { clase: string }[] }).clases.find((c) => c.clase === 'factura');
+    expect(factura).toMatchObject({ prefijo: 'SETP', total: 5000001, enUso: true, niveles: [], conRelevo: false, atender: false });
+    expect(JSON.stringify(body)).not.toMatch(/clave/i);
+    const { body: negado } = await como('cajero').get('/numeracion').expect(403);
+    expect(negado).toMatchObject({ codigo: 'permiso.denegado' });
+    expect((await como('ajeno', empresa.ajena).get('/numeracion').expect(200)).body).toEqual({ clases: [] });
+    await como('ajeno', empresa.propia).get('/numeracion').expect(404);
+  });
+
   it('sin sesión no se vende', async () => {
     await api().post('/ventas').set('X-Empresa', empresa.propia).send(venta()).expect(401);
   });
