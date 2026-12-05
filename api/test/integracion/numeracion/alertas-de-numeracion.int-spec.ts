@@ -71,12 +71,13 @@ describe.skipIf(!hayBase || !hayDueno)('alertas de numeración (integración)', 
     alertas = new AlertasDeNumeracionPostgres(baseDeDatos);
   });
 
+  // Borrar cada empresa son unas 30 sentencias; contra Neon desde Actions pasan de los 10 s por defecto de los hooks.
   afterAll(async () => {
     for (const id of empresas) await borrarEmpresaDePrueba(dueno, id);
     await dueno?.end();
     await api?.end();
     await baseDeDatos?.cerrar();
-  });
+  }, 180_000);
 
   it('el dominio y la base dicen lo mismo en los bordes (umbrales en dos lugares a propósito)', async () => {
     const hoy = '2026-12-05';
